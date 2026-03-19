@@ -9,6 +9,10 @@ jest.mock("expo-splash-screen", () => ({
 jest.mock("expo-speech", () => ({
   speak: jest.fn(),
 }));
+jest.mock("expo-image-picker", () => ({
+  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: [] })),
+}));
 jest.mock("react-native-maps", () => {
   const React = require("react");
   const { View } = require("react-native");

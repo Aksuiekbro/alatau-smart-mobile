@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { View, Pressable } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import { View, Pressable, Image } from "react-native";
 import { appEnv } from "../../config/env";
 import { AppButton } from "../../components/primitives/AppButton";
 import { AppText } from "../../components/primitives/AppText";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
 import { services } from "../../data/service-registry";
-import type { DetectedObject, VisionScene } from "../../domain/models/types";
+import type { DetectedObject, VisionCaptureInput, VisionScanResult, VisionScene } from "../../domain/models/types";
 import { useAppTheme } from "../../theme";
 
 export default function VisionAssistScreen() {
@@ -21,44 +22,100 @@ export default function VisionAssistScreen() {
   const [errorMessage, setErrorMessage] = useState("");
   const [sourceLabel, setSourceLabel] = useState("");
   const [statusNote, setStatusNote] = useState("");
+  const [capturedPreviewUri, setCapturedPreviewUri] = useState("");
 
   const { data: scenes = [] } = useQuery({
     queryKey: ["vision-scenes"],
     queryFn: () => services.vision.listScenes(),
   });
 
+  const applyResult = (result: VisionScanResult) => {
+    setNarrative(result.narrative);
+    setRecommendedAction(result.recommendedAction);
+    setSourceLabel(result.sourceLabel ?? "");
+    setStatusNote(result.statusNote ?? "");
+    setObjects(
+      result.detectedObjects.map(
+        (detectedObject: DetectedObject) =>
+          `${detectedObject.label} · ${Math.round(detectedObject.confidence * 100)}% · ${detectedObject.direction} · ${detectedObject.distanceText}`,
+      ),
+    );
+  };
+
+  const resetResult = (message?: string) => {
+    setErrorMessage(message ?? "");
+    setNarrative("");
+    setRecommendedAction("");
+    setObjects([]);
+    setSourceLabel("");
+    setStatusNote("");
+  };
+
   const runDemo = async () => {
-    setErrorMessage("");
+    resetResult();
+    setCapturedPreviewUri("");
     setIsAnalyzing(true);
 
     try {
       const result = await services.vision.scanScene(selectedScene);
 
       if (!result) {
-        setErrorMessage("Сцена не найдена.");
+        resetResult("Сцена не найдена.");
         return;
       }
 
-      setNarrative(result.narrative);
-      setRecommendedAction(result.recommendedAction);
-      setSourceLabel(result.sourceLabel ?? "");
-      setStatusNote(result.statusNote ?? "");
-      setObjects(
-        result.detectedObjects.map(
-          (detectedObject: DetectedObject) =>
-            `${detectedObject.label} · ${Math.round(detectedObject.confidence * 100)}% · ${detectedObject.direction} · ${detectedObject.distanceText}`,
-        ),
-      );
+      applyResult(result);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Не удалось завершить анализ сцены.");
-      setNarrative("");
-      setRecommendedAction("");
-      setObjects([]);
-      setSourceLabel("");
-      setStatusNote("");
+      resetResult(error instanceof Error ? error.message : "Не удалось завершить анализ сцены.");
     } finally {
       setIsAnalyzing(false);
     }
+  };
+
+  const analyzeCapture = async (input: VisionCaptureInput) => {
+    resetResult();
+    setCapturedPreviewUri(input.uri);
+    setIsAnalyzing(true);
+
+    try {
+      const result = await services.vision.analyzeCapture(input);
+      applyResult(result);
+      await services.vision.speakNarrative(`${result.narrative} ${result.recommendedAction}`);
+    } catch (error) {
+      resetResult(error instanceof Error ? error.message : "Не удалось проанализировать живой кадр.");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const openCamera = async () => {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+
+    if (!permission.granted) {
+      resetResult("Доступ к камере не предоставлен.");
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: ["images"],
+      allowsEditing: false,
+      quality: 0.5,
+      base64: true,
+    });
+
+    if (result.canceled || result.assets.length === 0) {
+      return;
+    }
+
+    const asset = result.assets[0];
+
+    await analyzeCapture({
+      uri: asset.uri,
+      base64: asset.base64 ?? undefined,
+      mimeType: asset.mimeType ?? "image/jpeg",
+      width: asset.width,
+      height: asset.height,
+    });
   };
 
   const speak = async () => {
@@ -102,6 +159,36 @@ export default function VisionAssistScreen() {
 
       <SectionCard>
         <View style={{ gap: 12 }}>
+          <AppText variant="heading">Быстрая помощь через камеру</AppText>
+          <AppText variant="body" color={theme.colors.textMuted}>
+            Откройте камеру, чтобы YOLO определил объекты, AlemLLM описал сцену, а TTS сразу озвучил безопасное действие.
+          </AppText>
+          <AppButton
+            label={isAnalyzing ? "Камера анализирует…" : "Мне нужна помощь: открыть камеру"}
+            onPress={openCamera}
+            disabled={isAnalyzing}
+          />
+          <AppText variant="caption" color={theme.colors.textMuted}>
+            Для живой камеры нужен YOLO endpoint или backend proxy. Без него описание останется демонстрационным или локальным.
+          </AppText>
+          {capturedPreviewUri ? (
+            <Image
+              source={{ uri: capturedPreviewUri }}
+              accessibilityLabel="Последний кадр, отправленный на анализ"
+              style={{
+                width: "100%",
+                height: 180,
+                borderRadius: theme.radii.lg,
+                backgroundColor: theme.colors.surfaceMuted,
+              }}
+              resizeMode="cover"
+            />
+          ) : null}
+        </View>
+      </SectionCard>
+
+      <SectionCard>
+        <View style={{ gap: 12 }}>
           <AppText variant="heading">Сцена для демо</AppText>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {scenes.map((scene: VisionScene) => (
@@ -122,7 +209,7 @@ export default function VisionAssistScreen() {
               </Pressable>
             ))}
           </View>
-            {scenes
+          {scenes
             .filter((scene: VisionScene) => scene.id === selectedScene)
             .map((scene: VisionScene) => (
               <View key={scene.id} style={{ gap: 6 }}>
@@ -137,7 +224,12 @@ export default function VisionAssistScreen() {
               </View>
             ))}
           <AppButton label={isAnalyzing ? "Анализируется…" : "Запустить YOLO + LLM анализ"} onPress={runDemo} disabled={isAnalyzing} />
-          <AppButton label={isSpeaking ? "Озвучивается…" : "Озвучить TTS"} variant="secondary" onPress={speak} disabled={!narrative || isSpeaking} />
+          <AppButton
+            label={isSpeaking ? "Озвучивается…" : "Озвучить TTS ещё раз"}
+            variant="secondary"
+            onPress={speak}
+            disabled={!narrative || isSpeaking}
+          />
           {errorMessage ? (
             <AppText variant="caption" color={theme.colors.danger}>
               {errorMessage}

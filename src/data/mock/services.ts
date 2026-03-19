@@ -116,6 +116,16 @@ export const mockVisionService: VisionService = {
     await wait();
     return seedVisionScanResults[sceneId];
   },
+  async analyzeCapture() {
+    await wait();
+
+    return {
+      ...seedVisionScanResults["crosswalk-scene"],
+      sceneId: "live-camera",
+      sourceLabel: "Mock camera assist",
+      statusNote: "В mock-режиме живая камера использует демонстрационный сценарий до подключения реального YOLO.",
+    };
+  },
   async speakNarrative(text) {
     await wait();
     await Speech.speak(text, {

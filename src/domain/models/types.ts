@@ -201,6 +201,14 @@ export interface VisionScene {
   imageUrl?: string;
 }
 
+export interface VisionCaptureInput {
+  uri: string;
+  base64?: string;
+  mimeType?: string;
+  width?: number;
+  height?: number;
+}
+
 export interface VisionScanResult {
   sceneId: string;
   detectedObjects: DetectedObject[];

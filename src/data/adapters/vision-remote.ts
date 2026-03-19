@@ -1,10 +1,11 @@
 import * as Speech from "expo-speech";
 import { appEnv } from "../../config/env";
-import type { DetectedObject, VisionScanResult, VisionScene } from "../../domain/models/types";
+import type { DetectedObject, VisionCaptureInput, VisionScanResult, VisionScene } from "../../domain/models/types";
 import type { VisionService } from "../../domain/services/contracts";
 import { seedVisionScanResults, seedVisionScenes } from "../mock/seed";
 
 type JsonRecord = Record<string, unknown>;
+type VisionContext = Pick<VisionScene, "id" | "name" | "description" | "imageHint" | "imageUrl">;
 
 const labelTranslations: Record<string, string> = {
   person: "человек",
@@ -231,7 +232,7 @@ export const extractJsonObject = <T>(content: string) => {
 const listObjectsForPrompt = (objects: DetectedObject[]) =>
   objects.map((object) => `${object.label}; confidence=${Math.round(object.confidence * 100)}%; direction=${object.direction}; distance=${object.distanceText}`);
 
-const buildLocalGuidance = (scene: VisionScene, objects: DetectedObject[], fallback?: VisionScanResult) => {
+const buildLocalGuidance = (scene: VisionContext, objects: DetectedObject[], fallback?: VisionScanResult) => {
   if (fallback) {
     return {
       narrative: fallback.narrative,
@@ -284,7 +285,23 @@ const parseAlemGuidance = (content: string, fallback: ReturnType<typeof buildLoc
   };
 };
 
-const summarizeWithAlem = async (scene: VisionScene, objects: DetectedObject[], fallback?: VisionScanResult) => {
+const createCapturedSceneContext = (capture: VisionCaptureInput): VisionContext => ({
+  id: "live-camera",
+  name: "Живой кадр помощи",
+  description: "Пользователь открыл камеру, чтобы понять, что находится перед ним.",
+  imageHint: "live camera frame for blind assistance",
+  imageUrl: capture.uri,
+});
+
+const buildImageDataUri = (capture: VisionCaptureInput) => {
+  if (!capture.base64) {
+    return undefined;
+  }
+
+  return `data:${capture.mimeType ?? "image/jpeg"};base64,${capture.base64}`;
+};
+
+const summarizeWithAlem = async (scene: VisionContext, objects: DetectedObject[], fallback?: VisionScanResult) => {
   if (!appEnv.alemApiKey) {
     return undefined;
   }
@@ -342,10 +359,12 @@ const summarizeWithAlem = async (scene: VisionScene, objects: DetectedObject[], 
   return parseAlemGuidance(content, fallbackGuidance);
 };
 
-const fetchYoloDetections = async (scene: VisionScene) => {
-  if (!appEnv.yoloApiUrl || !scene.imageUrl) {
+const fetchYoloDetections = async (scene: VisionContext, capture?: VisionCaptureInput) => {
+  if (!appEnv.yoloApiUrl || (!scene.imageUrl && !capture?.base64)) {
     return [];
   }
+
+  const imageDataUri = capture ? buildImageDataUri(capture) : undefined;
 
   const response = await fetch(appEnv.yoloApiUrl, {
     method: "POST",
@@ -357,6 +376,15 @@ const fetchYoloDetections = async (scene: VisionScene) => {
       sceneId: scene.id,
       imageUrl: scene.imageUrl,
       image_url: scene.imageUrl,
+      imageUri: capture?.uri,
+      image_uri: capture?.uri,
+      imageBase64: capture?.base64,
+      image_base64: capture?.base64,
+      imageDataUri,
+      image_data_uri: imageDataUri,
+      mimeType: capture?.mimeType,
+      width: capture?.width,
+      height: capture?.height,
       hint: scene.imageHint,
       maxDetections: 8,
     }),
@@ -369,7 +397,7 @@ const fetchYoloDetections = async (scene: VisionScene) => {
   return normalizeVisionDetections(await response.json());
 };
 
-const scanWithProxy = async (scene: VisionScene, fallback?: VisionScanResult) => {
+const scanWithProxy = async (scene: VisionContext, fallback?: VisionScanResult, capture?: VisionCaptureInput) => {
   const baseUrl = appEnv.visionProxyUrl || appEnv.backendBaseUrl;
 
   if (!baseUrl) {
@@ -377,6 +405,7 @@ const scanWithProxy = async (scene: VisionScene, fallback?: VisionScanResult) =>
   }
 
   const endpoint = baseUrl.endsWith("/vision/analyze") ? baseUrl : `${baseUrl.replace(/\/$/, "")}/vision/analyze`;
+  const imageDataUri = capture ? buildImageDataUri(capture) : undefined;
   const response = await fetch(endpoint, {
     method: "POST",
     headers: {
@@ -387,6 +416,12 @@ const scanWithProxy = async (scene: VisionScene, fallback?: VisionScanResult) =>
       sceneName: scene.name,
       imageUrl: scene.imageUrl,
       imageHint: scene.imageHint,
+      imageUri: capture?.uri,
+      imageBase64: capture?.base64,
+      imageDataUri,
+      mimeType: capture?.mimeType,
+      width: capture?.width,
+      height: capture?.height,
     }),
   });
 
@@ -413,6 +448,74 @@ const scanWithProxy = async (scene: VisionScene, fallback?: VisionScanResult) =>
   } satisfies VisionScanResult;
 };
 
+const analyzeVisionContext = async (scene: VisionContext, fallback?: VisionScanResult, capture?: VisionCaptureInput) => {
+  if (appEnv.visionPipelineMode === "backend-proxy") {
+    return scanWithProxy(scene, fallback, capture);
+  }
+
+  const statusNotes: string[] = [];
+  const sourceParts: string[] = [];
+  let detectedObjects = fallback?.detectedObjects ?? [];
+
+  if (appEnv.yoloApiUrl && (scene.imageUrl || capture?.base64)) {
+    try {
+      const remoteDetections = await fetchYoloDetections(scene, capture);
+
+      if (remoteDetections.length > 0) {
+        detectedObjects = remoteDetections;
+        sourceParts.push("YOLO endpoint");
+      } else if (fallback) {
+        statusNotes.push("YOLO не вернул уверенных объектов, показаны демо-объекты.");
+      } else {
+        statusNotes.push("YOLO не вернул уверенных объектов.");
+      }
+    } catch (error) {
+      statusNotes.push(error instanceof Error ? error.message : "YOLO endpoint недоступен.");
+    }
+  } else if (fallback) {
+    statusNotes.push("YOLO endpoint не настроен, используются демо-объекты.");
+  } else {
+    statusNotes.push("YOLO endpoint не настроен для живой камеры.");
+  }
+
+  if (sourceParts.length === 0 && fallback) {
+    sourceParts.push("Demo detections");
+  }
+
+  const fallbackGuidance = buildLocalGuidance(scene, detectedObjects, fallback);
+  let narrative = fallbackGuidance.narrative;
+  let recommendedAction = fallbackGuidance.recommendedAction;
+
+  if (appEnv.alemApiKey) {
+    try {
+      const alemGuidance = await summarizeWithAlem(scene, detectedObjects, fallback);
+
+      if (alemGuidance) {
+        narrative = alemGuidance.narrative;
+        recommendedAction = alemGuidance.recommendedAction;
+        sourceParts.push("AlemLLM");
+      }
+    } catch (error) {
+      statusNotes.push(error instanceof Error ? error.message : "AlemLLM недоступен.");
+    }
+  } else {
+    statusNotes.push("AlemLLM API key не настроен, используется локальное описание.");
+  }
+
+  if (!sourceParts.includes("AlemLLM")) {
+    sourceParts.push("Local guidance");
+  }
+
+  return {
+    sceneId: scene.id,
+    detectedObjects,
+    narrative,
+    recommendedAction,
+    sourceLabel: sourceParts.join(" + "),
+    statusNote: statusNotes.length > 0 ? statusNotes.join(" ") : undefined,
+  } satisfies VisionScanResult;
+};
+
 export const remoteVisionService: VisionService = {
   async listScenes() {
     return seedVisionScenes;
@@ -425,68 +528,10 @@ export const remoteVisionService: VisionService = {
     }
 
     const fallback = seedVisionScanResults[sceneId];
-
-    if (appEnv.visionPipelineMode === "backend-proxy") {
-      return scanWithProxy(scene, fallback);
-    }
-
-    const statusNotes: string[] = [];
-    const sourceParts: string[] = [];
-    let detectedObjects = fallback?.detectedObjects ?? [];
-
-    if (appEnv.yoloApiUrl && scene.imageUrl) {
-      try {
-        const remoteDetections = await fetchYoloDetections(scene);
-
-        if (remoteDetections.length > 0) {
-          detectedObjects = remoteDetections;
-          sourceParts.push("YOLO endpoint");
-        } else {
-          statusNotes.push("YOLO не вернул уверенных объектов, показаны демо-объекты.");
-        }
-      } catch (error) {
-        statusNotes.push(error instanceof Error ? error.message : "YOLO endpoint недоступен.");
-      }
-    } else {
-      statusNotes.push("YOLO endpoint не настроен, используются демо-объекты.");
-    }
-
-    if (sourceParts.length === 0) {
-      sourceParts.push("Demo detections");
-    }
-
-    const fallbackGuidance = buildLocalGuidance(scene, detectedObjects, fallback);
-    let narrative = fallbackGuidance.narrative;
-    let recommendedAction = fallbackGuidance.recommendedAction;
-
-    if (appEnv.alemApiKey) {
-      try {
-        const alemGuidance = await summarizeWithAlem(scene, detectedObjects, fallback);
-
-        if (alemGuidance) {
-          narrative = alemGuidance.narrative;
-          recommendedAction = alemGuidance.recommendedAction;
-          sourceParts.push("AlemLLM");
-        }
-      } catch (error) {
-        statusNotes.push(error instanceof Error ? error.message : "AlemLLM недоступен.");
-      }
-    } else {
-      statusNotes.push("AlemLLM API key не настроен, используется локальное описание.");
-    }
-
-    if (!sourceParts.includes("AlemLLM")) {
-      sourceParts.push("Local guidance");
-    }
-
-    return {
-      sceneId,
-      detectedObjects,
-      narrative,
-      recommendedAction,
-      sourceLabel: sourceParts.join(" + "),
-      statusNote: statusNotes.length > 0 ? statusNotes.join(" ") : undefined,
-    };
+    return analyzeVisionContext(scene, fallback);
+  },
+  async analyzeCapture(input) {
+    return analyzeVisionContext(createCapturedSceneContext(input), undefined, input);
   },
   async speakNarrative(text) {
     await Speech.speak(text, {

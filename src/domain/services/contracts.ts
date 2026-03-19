@@ -9,6 +9,7 @@ import type {
   SafePoint,
   SupportChannel,
   VolunteerSupportRequest,
+  VisionCaptureInput,
   VisionScanResult,
   VisionScene,
 } from "../models/types";
@@ -47,5 +48,6 @@ export interface ModerationService {
 export interface VisionService {
   listScenes(): Promise<VisionScene[]>;
   scanScene(sceneId: string): Promise<VisionScanResult | undefined>;
+  analyzeCapture(input: VisionCaptureInput): Promise<VisionScanResult>;
   speakNarrative(text: string): Promise<void>;
 }
