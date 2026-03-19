@@ -7,7 +7,7 @@ import { AppButton } from "../../components/primitives/AppButton";
 import { AppText } from "../../components/primitives/AppText";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
-import { mockSearchService } from "../../data/mock/services";
+import { services } from "../../data/service-registry";
 import { useAppTheme } from "../../theme";
 
 export default function SearchScreen() {
@@ -25,7 +25,7 @@ export default function SearchScreen() {
 
   const { data: results = [], isLoading } = useQuery({
     queryKey: ["search", deferredQuery],
-    queryFn: () => mockSearchService.searchPlaces(deferredQuery),
+    queryFn: () => services.search.searchPlaces(deferredQuery),
     enabled: deferredQuery.trim().length > 0,
   });
 

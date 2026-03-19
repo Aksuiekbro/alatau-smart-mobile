@@ -9,9 +9,10 @@ import { StatusPill } from "../primitives/StatusPill";
 interface SafePointCardProps {
   safePoint: SafePoint;
   onRoute?: () => void;
+  onExternalNavigate?: () => void;
 }
 
-export const SafePointCard = ({ safePoint, onRoute }: SafePointCardProps) => (
+export const SafePointCard = ({ safePoint, onRoute, onExternalNavigate }: SafePointCardProps) => (
   <SectionCard>
     <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
       <View style={{ flex: 1, gap: 6 }}>
@@ -33,5 +34,6 @@ export const SafePointCard = ({ safePoint, onRoute }: SafePointCardProps) => (
     </AppText>
 
     {onRoute ? <AppButton label="Построить путь" onPress={onRoute} /> : null}
+    {onExternalNavigate ? <AppButton label="Открыть во внешней карте" variant="ghost" onPress={onExternalNavigate} /> : null}
   </SectionCard>
 );

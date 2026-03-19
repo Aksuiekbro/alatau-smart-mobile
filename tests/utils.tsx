@@ -7,6 +7,7 @@ const Providers = ({ children }: PropsWithChildren) => {
     defaultOptions: {
       queries: {
         retry: false,
+        gcTime: Infinity,
       },
     },
   });

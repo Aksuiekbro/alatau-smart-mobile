@@ -7,7 +7,7 @@ import { AppText } from "../../components/primitives/AppText";
 import { MapPreview } from "../../components/primitives/MapPreview";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
-import { mockPlacesService, mockRoutingService } from "../../data/mock/services";
+import { services } from "../../data/service-registry";
 import type { RouteMode } from "../../domain/models/types";
 import { useAppStore } from "../../store/use-app-store";
 import { useAppTheme } from "../../theme";
@@ -23,12 +23,12 @@ export default function StepNavigationScreen() {
 
   const { data: routePlan } = useQuery({
     queryKey: ["route", params.id, params.mode ?? "calm"],
-    queryFn: () => mockRoutingService.getRoutePlan(params.id, params.mode ?? "calm"),
+    queryFn: () => services.routing.getRoutePlan(params.id, params.mode ?? "calm"),
   });
 
   const { data: safePoints = [] } = useQuery({
     queryKey: ["safe-points"],
-    queryFn: () => mockPlacesService.listSafePoints(),
+    queryFn: () => services.places.listSafePoints(),
   });
 
   if (!routePlan) {

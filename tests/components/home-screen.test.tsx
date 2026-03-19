@@ -11,8 +11,9 @@ describe("HomeScreen", () => {
     const screen = renderWithProviders(<HomeScreen />);
 
     expect(await screen.findByText("Спокойная навигация")).toBeTruthy();
-    expect(screen.getByText("Помощь волонтера")).toBeTruthy();
-    expect(screen.getByText("Vision Assist для незрячих")).toBeTruthy();
-    expect(screen.getByText("Экстренный режим")).toBeTruthy();
+    expect(await screen.findByText("Помощь волонтера")).toBeTruthy();
+    expect(await screen.findByText("Vision Assist для незрячих")).toBeTruthy();
+    expect(await screen.findByText("Экстренный режим")).toBeTruthy();
+    expect(await screen.findByText("Atrium Quiet Rest")).toBeTruthy();
   });
 });

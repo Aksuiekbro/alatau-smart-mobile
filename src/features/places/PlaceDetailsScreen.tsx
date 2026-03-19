@@ -8,12 +8,15 @@ import { MapPreview } from "../../components/primitives/MapPreview";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
 import { StatusPill } from "../../components/primitives/StatusPill";
-import { mockHazardService, mockPlacesService } from "../../data/mock/services";
+import { SafePointCard } from "../../components/cards/SafePointCard";
+import { services } from "../../data/service-registry";
+import type { Place } from "../../domain/models/types";
 import { useAppStore } from "../../store/use-app-store";
 import { useAppTheme } from "../../theme";
+import { openExternalNavigation } from "../../utils/external-navigation";
 import { formatDateLabel, formatTrustLabel, getTrustTone } from "../../utils/format";
 
-const accessibilityRows = (place: NonNullable<Awaited<ReturnType<typeof mockPlacesService.getPlaceById>>>) => [
+const accessibilityRows = (place: Place) => [
   ["Вход без ступеней", place.accessibility.stepFreeEntrance ? "Да" : "Нет"],
   ["Лифт", place.accessibility.elevator ? "Есть" : "Нет"],
   ["Доступный туалет", place.accessibility.accessibleRestroom ? "Есть" : "Нет"],
@@ -34,17 +37,17 @@ export default function PlaceDetailsScreen() {
 
   const { data: place } = useQuery({
     queryKey: ["place", params.id],
-    queryFn: () => mockPlacesService.getPlaceById(params.id),
+    queryFn: () => services.places.getPlaceById(params.id),
   });
 
   const { data: safePoints = [] } = useQuery({
     queryKey: ["safe-points"],
-    queryFn: () => mockPlacesService.listSafePoints(),
+    queryFn: () => services.places.listSafePoints(),
   });
 
   const { data: hazards = [] } = useQuery({
     queryKey: ["hazards"],
-    queryFn: () => mockHazardService.listHazards(),
+    queryFn: () => services.hazards.listHazards(),
   });
 
   useEffect(() => {
@@ -133,9 +136,14 @@ export default function PlaceDetailsScreen() {
             </View>
           ))}
           {linkedSafePoints.map((safePoint) => (
-            <AppText key={safePoint.id} variant="caption" color={theme.colors.textMuted}>
-              • {safePoint.name}: {safePoint.notes}
-            </AppText>
+            <SafePointCard
+              key={safePoint.id}
+              safePoint={safePoint}
+              onRoute={() => router.push("/(tabs)/safe-points")}
+              onExternalNavigate={() =>
+                openExternalNavigation({ coordinates: safePoint.coordinates, label: safePoint.name })
+              }
+            />
           ))}
         </View>
       </SectionCard>
@@ -145,6 +153,11 @@ export default function PlaceDetailsScreen() {
           <AppText variant="heading">Действия</AppText>
           <AppButton label="Открыть спокойный маршрут" onPress={() => router.push(`/route/${place.id}?mode=calm`)} />
           <AppButton label="Открыть доступный маршрут" variant="secondary" onPress={() => router.push(`/route/${place.id}?mode=accessible`)} />
+          <AppButton
+            label="Открыть во внешней карте"
+            variant="ghost"
+            onPress={() => openExternalNavigation({ coordinates: place.coordinates, label: place.name })}
+          />
           <AppButton label="Помощь волонтера" variant="ghost" onPress={() => router.push("/(tabs)/support")} />
         </View>
       </SectionCard>

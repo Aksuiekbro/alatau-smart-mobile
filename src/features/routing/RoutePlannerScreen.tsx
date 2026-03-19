@@ -8,11 +8,12 @@ import { AppText } from "../../components/primitives/AppText";
 import { MapPreview } from "../../components/primitives/MapPreview";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
+import { services } from "../../data/service-registry";
 import { defaultUserProfile } from "../../data/mock/seed";
-import { mockPlacesService, mockRoutingService } from "../../data/mock/services";
 import type { RouteMode } from "../../domain/models/types";
 import { useAppStore } from "../../store/use-app-store";
 import { useAppTheme } from "../../theme";
+import { openExternalNavigation } from "../../utils/external-navigation";
 import { formatDistance, formatEta } from "../../utils/format";
 
 const routeModes: { key: RouteMode; label: string }[] = [
@@ -38,17 +39,17 @@ export default function RoutePlannerScreen() {
 
   const { data: place } = useQuery({
     queryKey: ["place", params.id],
-    queryFn: () => mockPlacesService.getPlaceById(params.id),
+    queryFn: () => services.places.getPlaceById(params.id),
   });
 
   const { data: routePlan } = useQuery({
     queryKey: ["route", params.id, selectedMode],
-    queryFn: () => mockRoutingService.getRoutePlan(params.id, selectedMode),
+    queryFn: () => services.routing.getRoutePlan(params.id, selectedMode),
   });
 
   const { data: safePoints = [] } = useQuery({
     queryKey: ["safe-points"],
-    queryFn: () => mockPlacesService.listSafePoints(),
+    queryFn: () => services.places.listSafePoints(),
   });
 
   if (!place || !routePlan) {
@@ -128,7 +129,14 @@ export default function RoutePlannerScreen() {
         {safePoints
           .filter((safePoint) => routePlan.safePointIds.includes(safePoint.id))
           .map((safePoint) => (
-            <SafePointCard key={safePoint.id} safePoint={safePoint} onRoute={() => router.push("/(tabs)/safe-points")} />
+            <SafePointCard
+              key={safePoint.id}
+              safePoint={safePoint}
+              onRoute={() => router.push("/(tabs)/safe-points")}
+              onExternalNavigate={() =>
+                openExternalNavigation({ coordinates: safePoint.coordinates, label: safePoint.name })
+              }
+            />
           ))}
       </View>
 
@@ -152,6 +160,11 @@ export default function RoutePlannerScreen() {
                 lastUsedAt: new Date().toISOString(),
               })
             }
+          />
+          <AppButton
+            label="Открыть во внешней карте"
+            variant="ghost"
+            onPress={() => openExternalNavigation({ coordinates: place.coordinates, label: place.name })}
           />
         </View>
       </SectionCard>

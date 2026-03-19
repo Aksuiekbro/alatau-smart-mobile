@@ -54,3 +54,13 @@ jest.mock("expo-router", () => ({
 }));
 
 require("./src/i18n");
+
+const originalInfo = console.info;
+
+jest.spyOn(console, "info").mockImplementation((...args) => {
+  if (String(args[0]).includes("Locize")) {
+    return;
+  }
+
+  originalInfo(...args);
+});

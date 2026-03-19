@@ -5,7 +5,7 @@ import { AppButton } from "../../components/primitives/AppButton";
 import { AppText } from "../../components/primitives/AppText";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
-import { mockSupportService } from "../../data/mock/services";
+import { services } from "../../data/service-registry";
 import { useAppTheme } from "../../theme";
 
 export default function SupportScreen() {
@@ -15,7 +15,7 @@ export default function SupportScreen() {
   const [statusMessage, setStatusMessage] = useState("");
 
   const sendSupport = async (channel: "text" | "call" | "video" | "assistive") => {
-    const request = await mockSupportService.requestSupport(channel, message);
+    const request = await services.support.requestSupport(channel, message);
     setStatusMessage(`Запрос отправлен (${request.channel}). Статус: ${request.status}.`);
   };
 

@@ -5,7 +5,7 @@ import { AppButton } from "../../components/primitives/AppButton";
 import { AppText } from "../../components/primitives/AppText";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
-import { mockPlacesService } from "../../data/mock/services";
+import { services } from "../../data/service-registry";
 import { useAppStore } from "../../store/use-app-store";
 
 export default function SavedRoutesScreen() {
@@ -14,7 +14,7 @@ export default function SavedRoutesScreen() {
 
   const { data: places = [] } = useQuery({
     queryKey: ["places"],
-    queryFn: () => mockPlacesService.listPlaces(),
+    queryFn: () => services.places.listPlaces(),
   });
 
   return (

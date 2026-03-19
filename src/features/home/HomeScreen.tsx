@@ -10,8 +10,8 @@ import { AppText } from "../../components/primitives/AppText";
 import { MapPreview } from "../../components/primitives/MapPreview";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
+import { services } from "../../data/service-registry";
 import { defaultUserProfile } from "../../data/mock/seed";
-import { mockCityContextService, mockPlacesService } from "../../data/mock/services";
 import { useAppStore } from "../../store/use-app-store";
 import { useAppTheme } from "../../theme";
 
@@ -33,17 +33,17 @@ export default function HomeScreen() {
 
   const { data: safePoints = [] } = useQuery({
     queryKey: ["safe-points"],
-    queryFn: () => mockPlacesService.listSafePoints(),
+    queryFn: () => services.places.listSafePoints(),
   });
 
   const { data: places = [] } = useQuery({
     queryKey: ["places"],
-    queryFn: () => mockPlacesService.listPlaces(),
+    queryFn: () => services.places.listPlaces(),
   });
 
   const { data: alerts = [] } = useQuery({
     queryKey: ["alerts"],
-    queryFn: () => mockCityContextService.listAlerts(),
+    queryFn: () => services.cityContext.listAlerts(),
   });
 
   const profileLabels = userProfile.selectedTags
@@ -137,6 +137,7 @@ export default function HomeScreen() {
             <AppButton label="Спокойная навигация" onPress={() => router.push("/route/green-pharmacy?mode=calm")} />
             <AppButton label="Помощь волонтера" variant="secondary" onPress={() => router.push("/(tabs)/support")} />
             <AppButton label="Vision Assist для незрячих" variant="secondary" onPress={() => router.push("/vision")} />
+            <AppButton label="Настроить профиль снова" variant="ghost" onPress={() => router.push("/(onboarding)")} />
             <AppButton label="Экстренный режим" variant="danger" onPress={() => router.push("/emergency")} />
           </View>
         </View>

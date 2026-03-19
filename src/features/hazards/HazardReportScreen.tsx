@@ -6,7 +6,7 @@ import { AppButton } from "../../components/primitives/AppButton";
 import { AppText } from "../../components/primitives/AppText";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
-import { mockHazardService } from "../../data/mock/services";
+import { services } from "../../data/service-registry";
 import type { HazardReport } from "../../domain/models/types";
 import { useAppTheme } from "../../theme";
 
@@ -32,7 +32,7 @@ export default function HazardReportScreen() {
   const [submitted, setSubmitted] = useState(false);
 
   const submit = async () => {
-    await mockHazardService.submitHazardReport({
+    await services.hazards.submitHazardReport({
       title,
       description,
       locationName,

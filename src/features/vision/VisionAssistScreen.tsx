@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { View, Pressable } from "react-native";
+import { appEnv } from "../../config/env";
 import { AppButton } from "../../components/primitives/AppButton";
 import { AppText } from "../../components/primitives/AppText";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
-import { mockVisionService } from "../../data/mock/services";
-import type { VisionScene } from "../../domain/models/types";
+import { services } from "../../data/service-registry";
+import type { DetectedObject, VisionScene } from "../../domain/models/types";
 import { useAppTheme } from "../../theme";
 
 export default function VisionAssistScreen() {
@@ -16,27 +17,48 @@ export default function VisionAssistScreen() {
   const [recommendedAction, setRecommendedAction] = useState("");
   const [objects, setObjects] = useState<string[]>([]);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [sourceLabel, setSourceLabel] = useState("");
+  const [statusNote, setStatusNote] = useState("");
 
   const { data: scenes = [] } = useQuery({
     queryKey: ["vision-scenes"],
-    queryFn: () => mockVisionService.listScenes(),
+    queryFn: () => services.vision.listScenes(),
   });
 
   const runDemo = async () => {
-    const result = await mockVisionService.scanScene(selectedScene);
+    setErrorMessage("");
+    setIsAnalyzing(true);
 
-    if (!result) {
-      return;
+    try {
+      const result = await services.vision.scanScene(selectedScene);
+
+      if (!result) {
+        setErrorMessage("Сцена не найдена.");
+        return;
+      }
+
+      setNarrative(result.narrative);
+      setRecommendedAction(result.recommendedAction);
+      setSourceLabel(result.sourceLabel ?? "");
+      setStatusNote(result.statusNote ?? "");
+      setObjects(
+        result.detectedObjects.map(
+          (detectedObject: DetectedObject) =>
+            `${detectedObject.label} · ${Math.round(detectedObject.confidence * 100)}% · ${detectedObject.direction} · ${detectedObject.distanceText}`,
+        ),
+      );
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Не удалось завершить анализ сцены.");
+      setNarrative("");
+      setRecommendedAction("");
+      setObjects([]);
+      setSourceLabel("");
+      setStatusNote("");
+    } finally {
+      setIsAnalyzing(false);
     }
-
-    setNarrative(result.narrative);
-    setRecommendedAction(result.recommendedAction);
-    setObjects(
-      result.detectedObjects.map(
-        (detectedObject) =>
-          `${detectedObject.label} · ${Math.round(detectedObject.confidence * 100)}% · ${detectedObject.direction} · ${detectedObject.distanceText}`,
-      ),
-    );
   };
 
   const speak = async () => {
@@ -45,7 +67,7 @@ export default function VisionAssistScreen() {
     }
 
     setIsSpeaking(true);
-    await mockVisionService.speakNarrative(`${narrative} ${recommendedAction}`);
+    await services.vision.speakNarrative(`${narrative} ${recommendedAction}`);
     setIsSpeaking(false);
   };
 
@@ -56,6 +78,9 @@ export default function VisionAssistScreen() {
           <AppText variant="display">Vision Assist</AppText>
           <AppText variant="body" color={theme.colors.textMuted}>
             Демо-конвейер для незрячих пользователей: YOLO обнаруживает объекты, LLM формирует спокойное описание сцены, TTS озвучивает следующий безопасный шаг.
+          </AppText>
+          <AppText variant="caption" color={theme.colors.textMuted}>
+            Режим vision: {services.visionMode} · pipeline: {appEnv.visionPipelineMode}
           </AppText>
         </View>
       </SectionCard>
@@ -79,7 +104,7 @@ export default function VisionAssistScreen() {
         <View style={{ gap: 12 }}>
           <AppText variant="heading">Сцена для демо</AppText>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            {scenes.map((scene) => (
+            {scenes.map((scene: VisionScene) => (
               <Pressable
                 key={scene.id}
                 onPress={() => setSelectedScene(scene.id)}
@@ -97,15 +122,27 @@ export default function VisionAssistScreen() {
               </Pressable>
             ))}
           </View>
-          {scenes
-            .filter((scene) => scene.id === selectedScene)
-            .map((scene) => (
-              <AppText key={scene.id} variant="body" color={theme.colors.textMuted}>
-                {scene.description} · Подсказка кадра: {scene.imageHint}
-              </AppText>
+            {scenes
+            .filter((scene: VisionScene) => scene.id === selectedScene)
+            .map((scene: VisionScene) => (
+              <View key={scene.id} style={{ gap: 6 }}>
+                <AppText variant="body" color={theme.colors.textMuted}>
+                  {scene.description} · Подсказка кадра: {scene.imageHint}
+                </AppText>
+                {scene.imageUrl ? (
+                  <AppText variant="caption" color={theme.colors.textMuted}>
+                    Demo image URL configured for remote YOLO
+                  </AppText>
+                ) : null}
+              </View>
             ))}
-          <AppButton label="Запустить YOLO + LLM анализ" onPress={runDemo} />
+          <AppButton label={isAnalyzing ? "Анализируется…" : "Запустить YOLO + LLM анализ"} onPress={runDemo} disabled={isAnalyzing} />
           <AppButton label={isSpeaking ? "Озвучивается…" : "Озвучить TTS"} variant="secondary" onPress={speak} disabled={!narrative || isSpeaking} />
+          {errorMessage ? (
+            <AppText variant="caption" color={theme.colors.danger}>
+              {errorMessage}
+            </AppText>
+          ) : null}
         </View>
       </SectionCard>
 
@@ -113,6 +150,11 @@ export default function VisionAssistScreen() {
         <SectionCard>
           <View style={{ gap: 12 }}>
             <AppText variant="heading">Результат анализа</AppText>
+            {sourceLabel ? (
+              <AppText variant="caption" color={theme.colors.textMuted}>
+                Источник: {sourceLabel}
+              </AppText>
+            ) : null}
             {objects.map((item: string) => (
               <AppText key={item} variant="caption" color={theme.colors.textMuted}>
                 • {item}
@@ -122,6 +164,11 @@ export default function VisionAssistScreen() {
             <AppText variant="label" color={theme.colors.primary}>
               Следующее действие: {recommendedAction}
             </AppText>
+            {statusNote ? (
+              <AppText variant="caption" color={theme.colors.textMuted}>
+                {statusNote}
+              </AppText>
+            ) : null}
           </View>
         </SectionCard>
       ) : null}

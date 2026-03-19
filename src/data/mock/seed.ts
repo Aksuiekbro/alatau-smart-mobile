@@ -6,6 +6,7 @@ import type {
   SavedRoute,
   UserProfile,
   VolunteerSupportRequest,
+  VisionScanResult,
   VisionScene,
 } from "../../domain/models/types";
 
@@ -351,17 +352,61 @@ export const seedVisionScenes: VisionScene[] = [
     name: "Подход к переходу",
     description: "YOLO обнаруживает объекты у перехода, затем LLM собирает краткое описание сцены.",
     imageHint: "переход, светофор, два пешехода и свободный проход справа",
+    imageUrl: "https://ultralytics.com/images/bus.jpg",
   },
   {
     id: "cafe-entry-scene",
     name: "Вход в тихое кафе",
     description: "Сцена с входом без ступеней, дверью и свободным пространством для коляски.",
     imageHint: "дверь по центру, скамья слева, скутер справа вне траектории",
+    imageUrl:
+      "https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=1200&q=80",
   },
   {
     id: "hazard-scene",
     name: "Временная преграда",
     description: "Сцена с ограждением и безопасным обходом через левую сторону.",
     imageHint: "ограждение впереди, свободный путь слева, волонтерская стойка вдалеке",
+    imageUrl:
+      "https://images.unsplash.com/photo-1515263487990-61b07816b324?auto=format&fit=crop&w=1200&q=80",
   },
 ];
+
+export const seedVisionScanResults: Record<string, VisionScanResult> = {
+  "crosswalk-scene": {
+    sceneId: "crosswalk-scene",
+    detectedObjects: [
+      { id: "obj-1", label: "светофор", confidence: 0.97, direction: "center", distanceText: "12 м впереди" },
+      { id: "obj-2", label: "пешеход", confidence: 0.93, direction: "left", distanceText: "5 м слева" },
+      { id: "obj-3", label: "свободный проход", confidence: 0.88, direction: "right", distanceText: "3 м справа" },
+    ],
+    narrative:
+      "Впереди переход со светофором. Слева два пешехода, справа есть свободный и более спокойный проход к кнопке вызова сигнала.",
+    recommendedAction: "Сместитесь немного вправо и двигайтесь к кнопке перехода.",
+    sourceLabel: "Demo detections + local guidance",
+  },
+  "cafe-entry-scene": {
+    sceneId: "cafe-entry-scene",
+    detectedObjects: [
+      { id: "obj-4", label: "дверь", confidence: 0.98, direction: "center", distanceText: "6 м впереди" },
+      { id: "obj-5", label: "скамья", confidence: 0.82, direction: "left", distanceText: "2 м слева" },
+      { id: "obj-6", label: "скутер", confidence: 0.79, direction: "right", distanceText: "4 м справа" },
+    ],
+    narrative:
+      "Перед вами вход в кафе без ступеней. Слева находится скамья, справа стоит скутер, но основной проход к двери остается свободным.",
+    recommendedAction: "Продолжайте прямо к двери, держась немного левее центра.",
+    sourceLabel: "Demo detections + local guidance",
+  },
+  "hazard-scene": {
+    sceneId: "hazard-scene",
+    detectedObjects: [
+      { id: "obj-7", label: "ограждение", confidence: 0.95, direction: "center", distanceText: "8 м впереди" },
+      { id: "obj-8", label: "свободный обход", confidence: 0.84, direction: "left", distanceText: "4 м слева" },
+      { id: "obj-9", label: "стойка помощи", confidence: 0.81, direction: "right", distanceText: "15 м справа" },
+    ],
+    narrative:
+      "Впереди временное ограждение. Безопасный обход открывается слева, а стойка помощи находится дальше справа.",
+    recommendedAction: "Поверните влево для обхода, если нужна помощь, ориентируйтесь на стойку справа.",
+    sourceLabel: "Demo detections + local guidance",
+  },
+};

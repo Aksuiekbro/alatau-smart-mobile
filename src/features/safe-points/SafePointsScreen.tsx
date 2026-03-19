@@ -5,7 +5,8 @@ import { AppText } from "../../components/primitives/AppText";
 import { MapPreview } from "../../components/primitives/MapPreview";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
-import { mockPlacesService } from "../../data/mock/services";
+import { services } from "../../data/service-registry";
+import { openExternalNavigation } from "../../utils/external-navigation";
 
 const safePointRouteTargets: Record<string, string> = {
   "atrium-rest": "quiet-cup",
@@ -19,7 +20,7 @@ export default function SafePointsScreen() {
   const router = useRouter();
   const { data: safePoints = [] } = useQuery({
     queryKey: ["safe-points"],
-    queryFn: () => mockPlacesService.listSafePoints(),
+    queryFn: () => services.places.listSafePoints(),
   });
 
   return (
@@ -43,6 +44,9 @@ export default function SafePointsScreen() {
           key={safePoint.id}
           safePoint={safePoint}
           onRoute={() => router.push(`/route/${safePointRouteTargets[safePoint.id] ?? "green-pharmacy"}?mode=calm`)}
+          onExternalNavigate={() =>
+            openExternalNavigation({ coordinates: safePoint.coordinates, label: safePoint.name })
+          }
         />
       ))}
     </Screen>

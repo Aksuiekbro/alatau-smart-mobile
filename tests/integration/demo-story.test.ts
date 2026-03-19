@@ -1,4 +1,4 @@
-import { mockRoutingService, mockSearchService } from "../../src/data/mock/services";
+import { services } from "../../src/data/service-registry";
 import { useAppStore } from "../../src/store/use-app-store";
 
 describe("demo story smoke", () => {
@@ -7,12 +7,12 @@ describe("demo story smoke", () => {
   });
 
   it("supports the wheelchair + sensory-friendly search to route to panic flow", async () => {
-    const results = await mockSearchService.searchPlaces("quiet cafe with step-free entrance");
+    const results = await services.search.searchPlaces("quiet cafe with step-free entrance");
     const topResult = results[0]?.place;
 
     expect(topResult?.id).toBe("quiet-cup");
 
-    const routePlan = await mockRoutingService.getRoutePlan(topResult!.id, "calm");
+    const routePlan = await services.routing.getRoutePlan(topResult!.id, "calm");
 
     expect(routePlan?.safePointIds.length).toBeGreaterThan(0);
     expect(routePlan?.warnings).toBeDefined();

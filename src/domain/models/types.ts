@@ -198,6 +198,7 @@ export interface VisionScene {
   name: string;
   description: string;
   imageHint: string;
+  imageUrl?: string;
 }
 
 export interface VisionScanResult {
@@ -205,6 +206,8 @@ export interface VisionScanResult {
   detectedObjects: DetectedObject[];
   narrative: string;
   recommendedAction: string;
+  sourceLabel?: string;
+  statusNote?: string;
 }
 
 export interface SearchIntent {

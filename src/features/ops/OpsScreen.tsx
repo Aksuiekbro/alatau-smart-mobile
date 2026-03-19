@@ -4,18 +4,19 @@ import { AppButton } from "../../components/primitives/AppButton";
 import { AppText } from "../../components/primitives/AppText";
 import { Screen } from "../../components/primitives/Screen";
 import { SectionCard } from "../../components/primitives/SectionCard";
-import { mockHazardService, mockModerationService } from "../../data/mock/services";
+import { services } from "../../data/service-registry";
+import { IntegrationStatusCard } from "./components/IntegrationStatusCard";
 import { formatTrustLabel } from "../../utils/format";
 
 export default function OpsScreen() {
   const queryClient = useQueryClient();
   const { data: hazards = [] } = useQuery({
     queryKey: ["hazards"],
-    queryFn: () => mockHazardService.listHazards(),
+    queryFn: () => services.hazards.listHazards(),
   });
 
   const moderate = async (id: string, status: "verified" | "rejected") => {
-    await mockModerationService.moderateHazard(id, status);
+    await services.moderation.moderateHazard(id, status);
     await queryClient.invalidateQueries({ queryKey: ["hazards"] });
   };
 
@@ -27,6 +28,8 @@ export default function OpsScreen() {
           Проверка временных барьеров и прозрачные trust labels для пользовательского приложения.
         </AppText>
       </SectionCard>
+
+      <IntegrationStatusCard />
 
       {hazards.map((hazard) => (
         <SectionCard key={hazard.id}>
