@@ -13,7 +13,7 @@ export type NativeVisionDetection = {
 
 export type NativeVisionStatus = {
   isAvailable: boolean;
-  runtime: "coreml";
+  runtime: "coreml" | "tflite" | "onnx" | "mock-native";
   modelName: string;
   statusNote?: string;
 };

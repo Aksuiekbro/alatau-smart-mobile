@@ -1,0 +1,9 @@
+Place the compiled Android YOLO model here.
+
+Expected file:
+- `yolo26n.tflite`
+
+The Android native module loads the model from:
+- `modules/my-module/android/src/main/assets/models/yolo26n.tflite`
+
+If the file is missing, the app falls back cleanly and reports that the on-device TFLite detector is unavailable.

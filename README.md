@@ -70,7 +70,8 @@ Current state of this repo:
 - Dev-build support is configured with `expo-dev-client`
 - iOS now has a native Core ML bridge in the local Expo module at `modules/my-module/ios/AlatauVisionKitModule.swift`
 - The bridge expects a compiled Core ML bundle named `yolo26n.mlmodelc` under `modules/my-module/ios/Models`
-- Android native inference is still pending
+- Android now has a native TensorFlow Lite bridge in the local Expo module at `modules/my-module/android/src/main/java/expo/modules/mymodule/AlatauVisionKitModule.kt`
+- The Android bridge expects a compiled TFLite model named `yolo26n.tflite` under `modules/my-module/android/src/main/assets/models`
 
 Local testing setup for direct Alem narration:
 
@@ -87,12 +88,12 @@ Local testing setup for future on-device YOLO:
 1. Create an untracked `.env.local`
 2. Set `EXPO_PUBLIC_VISION_DETECTION_MODE=on-device-yolo`
 3. Set `EXPO_PUBLIC_VISION_NARRATION_MODE=alem-direct` or `local-template`
-4. Set `EXPO_PUBLIC_VISION_ON_DEVICE_RUNTIME=coreml` on iOS or `tflite` / `onnx` for Android
+4. Set `EXPO_PUBLIC_VISION_ON_DEVICE_RUNTIME=coreml` on iOS or `tflite` for Android
 5. Set `EXPO_PUBLIC_VISION_ON_DEVICE_MODEL=yolo26n`
 6. Set `EXPO_PUBLIC_DEV_BUILD_ENABLED=true`
 7. Run `npm run ios:dev` or `npm run android:dev`
 
-The current implementation will route through the native detector boundary and show placeholder detections until the actual native bridge is added.
+The current implementation will route through the native detector boundary and fall back cleanly until the platform-specific model asset is packaged.
 
 ## iOS first path
 
@@ -104,6 +105,7 @@ What is already implemented:
 - `VNCoreMLRequest` execution path
 - app-side adapter that calls the native module only on iOS
 - safe fallback in Expo Go or when the model bundle is missing
+- resource-bundle packaging path via `AlatauVisionKitModels.bundle`
 
 What you still need to supply:
 
@@ -117,6 +119,32 @@ How to run the iOS dev build:
 
 ```bash
 npm run ios:dev
+npm run start:dev-client
+```
+
+## Android path
+
+The Android detector is wired through the same local Expo module `AlatauVisionKit`.
+
+What is already implemented:
+
+- local Kotlin Expo module
+- TensorFlow Lite Task Vision object-detector path
+- app-side adapter that calls the native module on Android dev builds
+- safe fallback when the TFLite asset is missing
+
+What you still need to supply:
+
+- a compiled TensorFlow Lite object-detection model such as `yolo26n.tflite`
+
+Where to place it:
+
+- `modules/my-module/android/src/main/assets/models/yolo26n.tflite`
+
+How to run the Android dev build:
+
+```bash
+npm run android:dev
 npm run start:dev-client
 ```
 

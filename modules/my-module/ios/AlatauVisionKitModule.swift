@@ -48,6 +48,8 @@ struct NativeVisionStatusPayload: Record {
 }
 
 public class AlatauVisionKitModule: Module {
+  private let resourceBundleName = "AlatauVisionKitModels"
+
   public func definition() -> ModuleDefinition {
     Name("AlatauVisionKit")
 
@@ -145,10 +147,7 @@ public class AlatauVisionKitModule: Module {
 
   private func findModelURL(named modelName: String) -> URL? {
     let fileManager = FileManager.default
-    let bundleCandidates = [
-      Bundle.main,
-      Bundle(for: AlatauVisionKitModule.self),
-    ] + Bundle.allFrameworks
+    let bundleCandidates = candidateBundles()
 
     for bundle in bundleCandidates {
       if let direct = bundle.url(forResource: modelName, withExtension: "mlmodelc") {
@@ -166,5 +165,28 @@ public class AlatauVisionKitModule: Module {
     }
 
     return nil
+  }
+
+  private func candidateBundles() -> [Bundle] {
+    var bundles: [Bundle] = [
+      Bundle.main,
+      Bundle(for: AlatauVisionKitModule.self),
+    ]
+
+    let directResourceBundles = bundles.compactMap { bundle in
+      bundle.url(forResource: resourceBundleName, withExtension: "bundle")
+    }.compactMap(Bundle.init(url:))
+
+    bundles.append(contentsOf: directResourceBundles)
+    bundles.append(contentsOf: Bundle.allBundles)
+    bundles.append(contentsOf: Bundle.allFrameworks)
+
+    return Array(
+      Dictionary(
+        uniqueKeysWithValues: bundles.map { bundle in
+          ((bundle.bundleURL as NSURL).standardizedFileURL.path, bundle)
+        }
+      ).values
+    )
   }
 }

@@ -4,6 +4,7 @@ import type { OnDeviceObjectDetectionService, VisionDetectionResult } from "../.
 import { seedVisionScanResults } from "../mock/seed";
 import { normalizeVisionDetections } from "./vision-remote";
 import { detectObjectsWithNativeVision, getNativeVisionStatus } from "../../native/alatau-vision-kit";
+import { Platform } from "react-native";
 
 const runtimeLabel = {
   "mock-native": "mock native runtime",
@@ -12,17 +13,47 @@ const runtimeLabel = {
   onnx: "ONNX Runtime",
 } as const;
 
+const resolveRuntime = (): keyof typeof runtimeLabel => {
+  if (appEnv.onDeviceVisionRuntime !== "mock-native") {
+    return appEnv.onDeviceVisionRuntime;
+  }
+
+  if (Platform.OS === "android") {
+    return "tflite";
+  }
+
+  if (Platform.OS === "ios") {
+    return "coreml";
+  }
+
+  return "mock-native";
+};
+
 const buildUnavailableResult = (fallback?: VisionScanResult): VisionDetectionResult => ({
   detectedObjects: fallback?.detectedObjects ?? [],
-  sourceLabel: `${runtimeLabel[appEnv.onDeviceVisionRuntime]} placeholder`,
+  sourceLabel: `${runtimeLabel[resolveRuntime()]} placeholder`,
   statusNote:
-    "On-device YOLO needs a custom Expo dev build plus a native model runtime. The app structure is ready, but the native inference bridge is still a placeholder.",
+    "On-device YOLO needs a custom Expo dev build plus a native model runtime. The app structure is ready, but the native detector is unavailable or the model asset is missing.",
 });
 
 export const onDeviceObjectDetector: OnDeviceObjectDetectionService = {
-  runtime: appEnv.onDeviceVisionRuntime,
+  runtime: resolveRuntime(),
   async isAvailable() {
-    if (!appEnv.devBuildEnabled || appEnv.onDeviceVisionRuntime !== "coreml") {
+    const runtime = resolveRuntime();
+
+    if (!appEnv.devBuildEnabled) {
+      return false;
+    }
+
+    if (runtime === "coreml" && Platform.OS !== "ios") {
+      return false;
+    }
+
+    if (runtime === "tflite" && Platform.OS !== "android") {
+      return false;
+    }
+
+    if (runtime === "onnx") {
       return false;
     }
 
@@ -40,9 +71,11 @@ export const onDeviceObjectDetector: OnDeviceObjectDetectionService = {
     if (!scene.imageUrl?.startsWith("file://")) {
       return {
         detectedObjects: fallback?.detectedObjects ?? [],
-        sourceLabel: `${runtimeLabel[appEnv.onDeviceVisionRuntime]} (${appEnv.onDeviceModelId})`,
+        sourceLabel: `${runtimeLabel[resolveRuntime()]} (${appEnv.onDeviceModelId})`,
         statusNote:
-          "The iOS Core ML bridge is ready, but seeded demo scenes currently use remote image URLs. Live camera capture is the supported first path for on-device detection.",
+          Platform.OS === "android"
+            ? "The Android TFLite bridge is ready, but seeded demo scenes currently use remote image URLs. Live camera capture is the supported first path for on-device detection."
+            : "The iOS Core ML bridge is ready, but seeded demo scenes currently use remote image URLs. Live camera capture is the supported first path for on-device detection.",
       };
     }
 
@@ -63,7 +96,7 @@ export const onDeviceObjectDetector: OnDeviceObjectDetectionService = {
     if (!available) {
       return {
         ...buildUnavailableResult(seedVisionScanResults["crosswalk-scene"]),
-        sourceLabel: `${runtimeLabel[appEnv.onDeviceVisionRuntime]} placeholder`,
+        sourceLabel: `${runtimeLabel[resolveRuntime()]} placeholder`,
       };
     }
 

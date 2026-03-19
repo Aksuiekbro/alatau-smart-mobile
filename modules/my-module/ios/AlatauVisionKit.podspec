@@ -21,5 +21,8 @@ Pod::Spec.new do |s|
   }
 
   s.source_files = "**/*.{h,m,mm,swift,hpp,cpp}"
-  s.resources = ["Models/**/*"]
+  s.preserve_paths = ["Models/yolo26n.mlmodelc"]
+  s.resource_bundles = {
+    'AlatauVisionKitModels' => ['Models/yolo26n.mlmodelc']
+  }
 end
