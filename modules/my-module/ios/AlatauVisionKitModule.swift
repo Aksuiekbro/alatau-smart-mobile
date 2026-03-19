@@ -1,0 +1,145 @@
+import ExpoModulesCore
+import CoreML
+import Foundation
+import Vision
+
+struct NativeDetectionPayload: Codable {
+  let label: String
+  let confidence: Double
+  let bbox: [String: Double]
+}
+
+struct NativeDetectionResponse: Codable {
+  let detections: [NativeDetectionPayload]
+  let sourceLabel: String
+  let statusNote: String?
+}
+
+struct NativeVisionStatusPayload: Codable {
+  let isAvailable: Bool
+  let runtime: String
+  let modelName: String
+  let statusNote: String?
+}
+
+public class AlatauVisionKitModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("AlatauVisionKit")
+
+    AsyncFunction("getStatusAsync") { (modelName: String?) -> NativeVisionStatusPayload in
+      let resolvedModelName = self.sanitizeModelName(modelName)
+
+      if self.findModelURL(named: resolvedModelName) != nil {
+        return NativeVisionStatusPayload(
+          isAvailable: true,
+          runtime: "coreml",
+          modelName: resolvedModelName,
+          statusNote: "Core ML model bundle found."
+        )
+      }
+
+      return NativeVisionStatusPayload(
+        isAvailable: false,
+        runtime: "coreml",
+        modelName: resolvedModelName,
+        statusNote: "Bundle \(resolvedModelName).mlmodelc was not found. Add the compiled Core ML model under modules/my-module/ios/Models."
+      )
+    }
+
+    AsyncFunction("detectObjectsAsync") { (uri: String, modelName: String?) throws -> NativeDetectionResponse in
+      let resolvedModelName = self.sanitizeModelName(modelName)
+      guard let modelURL = self.findModelURL(named: resolvedModelName) else {
+        throw NSError(
+          domain: "AlatauVisionKit",
+          code: 404,
+          userInfo: [NSLocalizedDescriptionKey: "Core ML model \(resolvedModelName).mlmodelc was not found in the iOS bundle."]
+        )
+      }
+
+      guard let imageURL = self.resolveImageURL(from: uri) else {
+        throw NSError(
+          domain: "AlatauVisionKit",
+          code: 400,
+          userInfo: [NSLocalizedDescriptionKey: "Image URL is invalid or inaccessible."]
+        )
+      }
+
+      let visionModel = try VNCoreMLModel(for: MLModel(contentsOf: modelURL))
+      let request = VNCoreMLRequest(model: visionModel)
+      request.imageCropAndScaleOption = .scaleFill
+
+      let handler = VNImageRequestHandler(url: imageURL)
+      try handler.perform([request])
+
+      let observations = (request.results as? [VNRecognizedObjectObservation]) ?? []
+      let detections = observations.prefix(8).compactMap { observation in
+        guard let topLabel = observation.labels.first else {
+          return nil
+        }
+
+        return NativeDetectionPayload(
+          label: topLabel.identifier,
+          confidence: Double(topLabel.confidence),
+          bbox: [
+            "x1": Double(observation.boundingBox.minX),
+            "y1": Double(observation.boundingBox.minY),
+            "x2": Double(observation.boundingBox.maxX),
+            "y2": Double(observation.boundingBox.maxY),
+          ]
+        )
+      }
+
+      return NativeDetectionResponse(
+        detections: detections,
+        sourceLabel: "Core ML (\(resolvedModelName))",
+        statusNote: detections.isEmpty ? "The model ran, but no confident objects were returned for this frame." : nil
+      )
+    }
+  }
+
+  private func sanitizeModelName(_ modelName: String?) -> String {
+    let raw = (modelName ?? "yolo26n").trimmingCharacters(in: .whitespacesAndNewlines)
+    return raw.replacingOccurrences(of: ".mlmodelc", with: "")
+  }
+
+  private func resolveImageURL(from uri: String) -> URL? {
+    guard let parsedURL = URL(string: uri) else {
+      return URL(fileURLWithPath: uri)
+    }
+
+    if parsedURL.isFileURL {
+      return parsedURL
+    }
+
+    if parsedURL.scheme == nil {
+      return URL(fileURLWithPath: uri)
+    }
+
+    return parsedURL
+  }
+
+  private func findModelURL(named modelName: String) -> URL? {
+    let fileManager = FileManager.default
+    let bundleCandidates = [
+      Bundle.main,
+      Bundle(for: AlatauVisionKitModule.self),
+    ] + Bundle.allFrameworks
+
+    for bundle in bundleCandidates {
+      if let direct = bundle.url(forResource: modelName, withExtension: "mlmodelc") {
+        return direct
+      }
+
+      if let resourceURL = bundle.resourceURL,
+         let enumerator = fileManager.enumerator(at: resourceURL, includingPropertiesForKeys: nil) {
+        for case let fileURL as URL in enumerator {
+          if fileURL.lastPathComponent == "\(modelName).mlmodelc" {
+            return fileURL
+          }
+        }
+      }
+    }
+
+    return nil
+  }
+}

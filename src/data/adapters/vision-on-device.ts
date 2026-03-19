@@ -2,6 +2,8 @@ import { appEnv } from "../../config/env";
 import type { VisionCaptureInput, VisionScanResult, VisionScene } from "../../domain/models/types";
 import type { OnDeviceObjectDetectionService, VisionDetectionResult } from "../../domain/services/vision-runtime-contracts";
 import { seedVisionScanResults } from "../mock/seed";
+import { normalizeVisionDetections } from "./vision-remote";
+import { detectObjectsWithNativeVision, getNativeVisionStatus } from "../../native/alatau-vision-kit";
 
 const runtimeLabel = {
   "mock-native": "mock native runtime",
@@ -20,7 +22,13 @@ const buildUnavailableResult = (fallback?: VisionScanResult): VisionDetectionRes
 export const onDeviceObjectDetector: OnDeviceObjectDetectionService = {
   runtime: appEnv.onDeviceVisionRuntime,
   async isAvailable() {
-    return appEnv.devBuildEnabled && appEnv.onDeviceVisionRuntime !== "mock-native";
+    if (!appEnv.devBuildEnabled || appEnv.onDeviceVisionRuntime !== "coreml") {
+      return false;
+    }
+
+    const status = await getNativeVisionStatus(appEnv.onDeviceModelId);
+
+    return status.isAvailable;
   },
   async detectScene(scene: VisionScene, fallback?: VisionScanResult) {
     const available = await this.isAvailable();
@@ -29,14 +37,27 @@ export const onDeviceObjectDetector: OnDeviceObjectDetectionService = {
       return buildUnavailableResult(fallback);
     }
 
+    if (!scene.imageUrl?.startsWith("file://")) {
+      return {
+        detectedObjects: fallback?.detectedObjects ?? [],
+        sourceLabel: `${runtimeLabel[appEnv.onDeviceVisionRuntime]} (${appEnv.onDeviceModelId})`,
+        statusNote:
+          "The iOS Core ML bridge is ready, but seeded demo scenes currently use remote image URLs. Live camera capture is the supported first path for on-device detection.",
+      };
+    }
+
+    const result = await detectObjectsWithNativeVision(scene.imageUrl, appEnv.onDeviceModelId);
+
     return {
-      detectedObjects: fallback?.detectedObjects ?? [],
-      sourceLabel: `${runtimeLabel[appEnv.onDeviceVisionRuntime]} (${appEnv.onDeviceModelId})`,
-      statusNote:
-        "Native runtime is selected, but the actual model bridge still needs to be implemented in the next step. Seeded detections are shown for now.",
+      detectedObjects:
+        normalizeVisionDetections(result.detections).length > 0
+          ? normalizeVisionDetections(result.detections)
+          : fallback?.detectedObjects ?? [],
+      sourceLabel: result.sourceLabel,
+      statusNote: result.statusNote,
     };
   },
-  async detectCapture(_input: VisionCaptureInput) {
+  async detectCapture(input: VisionCaptureInput) {
     const available = await this.isAvailable();
 
     if (!available) {
@@ -46,11 +67,15 @@ export const onDeviceObjectDetector: OnDeviceObjectDetectionService = {
       };
     }
 
+    const result = await detectObjectsWithNativeVision(input.uri, appEnv.onDeviceModelId);
+
     return {
-      detectedObjects: seedVisionScanResults["crosswalk-scene"].detectedObjects,
-      sourceLabel: `${runtimeLabel[appEnv.onDeviceVisionRuntime]} (${appEnv.onDeviceModelId})`,
-      statusNote:
-        "Live capture is routed through the on-device detector boundary, but the native bridge is still a placeholder. Replace this adapter with the Core ML or TFLite implementation next.",
+      detectedObjects:
+        normalizeVisionDetections(result.detections).length > 0
+          ? normalizeVisionDetections(result.detections)
+          : seedVisionScanResults["crosswalk-scene"].detectedObjects,
+      sourceLabel: result.sourceLabel,
+      statusNote: result.statusNote,
     };
   },
 };

@@ -68,7 +68,9 @@ Current state of this repo:
 - Camera capture is implemented
 - The app now has an explicit on-device detector boundary
 - Dev-build support is configured with `expo-dev-client`
-- The native inference bridge is still a placeholder and must be implemented next with Core ML, TFLite, or ONNX Runtime
+- iOS now has a native Core ML bridge in the local Expo module at `modules/my-module/ios/AlatauVisionKitModule.swift`
+- The bridge expects a compiled Core ML bundle named `yolo26n.mlmodelc` under `modules/my-module/ios/Models`
+- Android native inference is still pending
 
 Local testing setup for direct Alem narration:
 
@@ -91,6 +93,32 @@ Local testing setup for future on-device YOLO:
 7. Run `npm run ios:dev` or `npm run android:dev`
 
 The current implementation will route through the native detector boundary and show placeholder detections until the actual native bridge is added.
+
+## iOS first path
+
+The iOS-first detector is wired through the local Expo module `AlatauVisionKit`.
+
+What is already implemented:
+
+- local Swift Expo module
+- `VNCoreMLRequest` execution path
+- app-side adapter that calls the native module only on iOS
+- safe fallback in Expo Go or when the model bundle is missing
+
+What you still need to supply:
+
+- a compiled Core ML object-detection bundle such as `yolo26n.mlmodelc`
+
+Where to place it:
+
+- `modules/my-module/ios/Models/yolo26n.mlmodelc`
+
+How to run the iOS dev build:
+
+```bash
+npm run ios:dev
+npm run start:dev-client
+```
 
 YOLO endpoint contract for `remote-yolo`:
 
