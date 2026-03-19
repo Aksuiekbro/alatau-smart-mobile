@@ -9,12 +9,32 @@ jest.mock("expo-splash-screen", () => ({
 jest.mock("expo-speech", () => ({
   speak: jest.fn(),
 }));
-jest.mock("react-native-maps", () => "MapView");
+jest.mock("react-native-maps", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+  const MockMap = ({ children }: { children?: React.ReactNode }) => React.createElement(View, null, children);
+
+  return {
+    __esModule: true,
+    default: MockMap,
+    Marker: MockMap,
+    Polyline: MockMap,
+  };
+});
 jest.mock(
   "@react-native-async-storage/async-storage",
   () => require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
-jest.mock("react-native-safe-area-context", () => require("react-native-safe-area-context/jest/mock"));
+jest.mock("react-native-safe-area-context", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+
+  return {
+    SafeAreaProvider: ({ children }: { children?: React.ReactNode }) => React.createElement(View, null, children),
+    SafeAreaView: ({ children }: { children?: React.ReactNode }) => React.createElement(View, null, children),
+    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  };
+});
 jest.mock("expo-router", () => ({
   Stack: Object.assign(({ children }: { children?: React.ReactNode }) => children ?? null, {
     Screen: () => null,
@@ -32,3 +52,5 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({}),
   usePathname: () => "/",
 }));
+
+require("./src/i18n");

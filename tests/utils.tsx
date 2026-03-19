@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react-native";
 import type { PropsWithChildren, ReactElement } from "react";
-import { SafeAreaProvider } from "react-native-safe-area-context";
 
 const Providers = ({ children }: PropsWithChildren) => {
   const queryClient = new QueryClient({
@@ -13,9 +12,7 @@ const Providers = ({ children }: PropsWithChildren) => {
   });
 
   return (
-    <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    </SafeAreaProvider>
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
 };
 
