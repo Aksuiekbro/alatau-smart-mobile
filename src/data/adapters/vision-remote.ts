@@ -2,6 +2,7 @@ import * as Speech from "expo-speech";
 import { appEnv } from "../../config/env";
 import type { DetectedObject, VisionCaptureInput, VisionScanResult, VisionScene } from "../../domain/models/types";
 import type { VisionService } from "../../domain/services/contracts";
+import { onDeviceObjectDetector } from "./vision-on-device";
 import { seedVisionScanResults, seedVisionScenes } from "../mock/seed";
 
 type JsonRecord = Record<string, unknown>;
@@ -449,7 +450,7 @@ const scanWithProxy = async (scene: VisionContext, fallback?: VisionScanResult, 
 };
 
 const analyzeVisionContext = async (scene: VisionContext, fallback?: VisionScanResult, capture?: VisionCaptureInput) => {
-  if (appEnv.visionPipelineMode === "backend-proxy") {
+  if (appEnv.visionNarrationMode === "backend-proxy") {
     return scanWithProxy(scene, fallback, capture);
   }
 
@@ -457,25 +458,45 @@ const analyzeVisionContext = async (scene: VisionContext, fallback?: VisionScanR
   const sourceParts: string[] = [];
   let detectedObjects = fallback?.detectedObjects ?? [];
 
-  if (appEnv.yoloApiUrl && (scene.imageUrl || capture?.base64)) {
-    try {
-      const remoteDetections = await fetchYoloDetections(scene, capture);
+  if (appEnv.visionDetectionMode === "on-device-yolo") {
+    const detectionResult = capture
+      ? await onDeviceObjectDetector.detectCapture(capture)
+      : await onDeviceObjectDetector.detectScene(scene as VisionScene, fallback);
 
-      if (remoteDetections.length > 0) {
-        detectedObjects = remoteDetections;
-        sourceParts.push("YOLO endpoint");
-      } else if (fallback) {
-        statusNotes.push("YOLO не вернул уверенных объектов, показаны демо-объекты.");
-      } else {
-        statusNotes.push("YOLO не вернул уверенных объектов.");
+    if (detectionResult.detectedObjects.length > 0) {
+      detectedObjects = detectionResult.detectedObjects;
+    }
+
+    sourceParts.push(detectionResult.sourceLabel);
+
+    if (detectionResult.statusNote) {
+      statusNotes.push(detectionResult.statusNote);
+    }
+  } else if (appEnv.visionDetectionMode === "remote-yolo") {
+    if (appEnv.yoloApiUrl && (scene.imageUrl || capture?.base64)) {
+      try {
+        const remoteDetections = await fetchYoloDetections(scene, capture);
+
+        if (remoteDetections.length > 0) {
+          detectedObjects = remoteDetections;
+          sourceParts.push("YOLO endpoint");
+        } else if (fallback) {
+          statusNotes.push("YOLO не вернул уверенных объектов, показаны демо-объекты.");
+        } else {
+          statusNotes.push("YOLO не вернул уверенных объектов.");
+        }
+      } catch (error) {
+        statusNotes.push(error instanceof Error ? error.message : "YOLO endpoint недоступен.");
       }
-    } catch (error) {
-      statusNotes.push(error instanceof Error ? error.message : "YOLO endpoint недоступен.");
+    } else if (fallback) {
+      statusNotes.push("YOLO endpoint не настроен, используются демо-объекты.");
+    } else {
+      statusNotes.push("YOLO endpoint не настроен для живой камеры.");
     }
   } else if (fallback) {
-    statusNotes.push("YOLO endpoint не настроен, используются демо-объекты.");
+    statusNotes.push("Используются демо-объекты.");
   } else {
-    statusNotes.push("YOLO endpoint не настроен для живой камеры.");
+    statusNotes.push("Для живой камеры включите remote YOLO или on-device YOLO.");
   }
 
   if (sourceParts.length === 0 && fallback) {
@@ -486,7 +507,7 @@ const analyzeVisionContext = async (scene: VisionContext, fallback?: VisionScanR
   let narrative = fallbackGuidance.narrative;
   let recommendedAction = fallbackGuidance.recommendedAction;
 
-  if (appEnv.alemApiKey) {
+  if (appEnv.visionNarrationMode === "alem-direct" && appEnv.alemApiKey) {
     try {
       const alemGuidance = await summarizeWithAlem(scene, detectedObjects, fallback);
 
@@ -498,7 +519,7 @@ const analyzeVisionContext = async (scene: VisionContext, fallback?: VisionScanR
     } catch (error) {
       statusNotes.push(error instanceof Error ? error.message : "AlemLLM недоступен.");
     }
-  } else {
+  } else if (appEnv.visionNarrationMode === "alem-direct") {
     statusNotes.push("AlemLLM API key не настроен, используется локальное описание.");
   }
 

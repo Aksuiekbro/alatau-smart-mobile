@@ -21,14 +21,24 @@ const rows = (health: Awaited<ReturnType<typeof platformServices.health.getHealt
   },
   { label: "Maps", ready: health.mapsConfigured, detail: appEnv.mapProvider },
   {
+    label: "Dev build",
+    ready: health.devBuildConfigured,
+    detail: health.devBuildConfigured ? "enabled for native ML work" : "Expo Go / plain Metro mode",
+  },
+  {
+    label: "On-device vision",
+    ready: health.visionOnDeviceConfigured,
+    detail: `${appEnv.onDeviceVisionRuntime} · ${appEnv.onDeviceModelId}`,
+  },
+  {
     label: "Vision remote",
     ready: health.visionRemoteConfigured,
     detail:
-      appEnv.visionPipelineMode === "backend-proxy"
+      appEnv.visionNarrationMode === "backend-proxy"
         ? appEnv.visionProxyUrl || appEnv.backendBaseUrl || "proxy not configured"
-        : appEnv.visionPipelineMode === "yolo-alem-direct"
+        : appEnv.visionDetectionMode === "remote-yolo"
           ? appEnv.yoloApiUrl || "YOLO URL not configured"
-          : appEnv.visionPipelineMode === "alem-demo-llm"
+          : appEnv.visionNarrationMode === "alem-direct"
             ? appEnv.alemApiUrl
             : "mock",
   },
@@ -51,6 +61,8 @@ export const IntegrationStatusCard = () => {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           <StatusPill label={`Data mode: ${services.mode}`} status={services.mode === "remote" ? "warning" : "info"} />
           <StatusPill label={`Vision mode: ${services.visionMode}`} status={services.visionMode === "remote" ? "success" : "info"} />
+          <StatusPill label={`Detect: ${appEnv.visionDetectionMode}`} status="info" />
+          <StatusPill label={`Narrate: ${appEnv.visionNarrationMode}`} status="info" />
           <StatusPill label={`Map provider: ${appEnv.mapProvider}`} status="info" />
         </View>
         {rows(health).map((row) => (

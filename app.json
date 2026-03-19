@@ -30,9 +30,16 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "expo-dev-client",
       "expo-router",
       "expo-font",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Alatau Smart uses the camera to detect nearby objects and speak safe guidance for blind and low-vision users."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

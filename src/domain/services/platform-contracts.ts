@@ -28,6 +28,8 @@ export interface PlatformHealthService {
     authConfigured: boolean;
     notificationsConfigured: boolean;
     mapsConfigured: boolean;
+    visionOnDeviceConfigured: boolean;
+    devBuildConfigured: boolean;
     visionRemoteConfigured: boolean;
   }>;
 }

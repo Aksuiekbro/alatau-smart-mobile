@@ -137,7 +137,10 @@ export default function VisionAssistScreen() {
             Демо-конвейер для незрячих пользователей: YOLO обнаруживает объекты, LLM формирует спокойное описание сцены, TTS озвучивает следующий безопасный шаг.
           </AppText>
           <AppText variant="caption" color={theme.colors.textMuted}>
-            Режим vision: {services.visionMode} · pipeline: {appEnv.visionPipelineMode}
+            Режим vision: {services.visionMode} · detect: {appEnv.visionDetectionMode} · narrate: {appEnv.visionNarrationMode}
+          </AppText>
+          <AppText variant="caption" color={theme.colors.textMuted}>
+            Native runtime: {appEnv.onDeviceVisionRuntime} · model: {appEnv.onDeviceModelId} · dev build: {appEnv.devBuildEnabled ? "on" : "off"}
           </AppText>
         </View>
       </SectionCard>
@@ -169,7 +172,7 @@ export default function VisionAssistScreen() {
             disabled={isAnalyzing}
           />
           <AppText variant="caption" color={theme.colors.textMuted}>
-            Для живой камеры нужен YOLO endpoint или backend proxy. Без него описание останется демонстрационным или локальным.
+            Для живой камеры нужен remote YOLO, backend proxy или on-device YOLO через custom dev build. Без этого описание останется демонстрационным или локальным.
           </AppText>
           {capturedPreviewUri ? (
             <Image
