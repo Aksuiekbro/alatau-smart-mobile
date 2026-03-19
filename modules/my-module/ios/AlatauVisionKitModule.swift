@@ -3,23 +3,48 @@ import CoreML
 import Foundation
 import Vision
 
-struct NativeDetectionPayload: Codable {
-  let label: String
-  let confidence: Double
-  let bbox: [String: Double]
+struct NativeDetectionPayload: Record {
+  @Field var label: String = ""
+  @Field var confidence: Double = 0
+  @Field var bbox: [String: Double] = [:]
+
+  init() {}
+
+  init(label: String, confidence: Double, bbox: [String: Double]) {
+    self.label = label
+    self.confidence = confidence
+    self.bbox = bbox
+  }
 }
 
-struct NativeDetectionResponse: Codable {
-  let detections: [NativeDetectionPayload]
-  let sourceLabel: String
-  let statusNote: String?
+struct NativeDetectionResponse: Record {
+  @Field var detections: [NativeDetectionPayload] = []
+  @Field var sourceLabel: String = ""
+  @Field var statusNote: String?
+
+  init() {}
+
+  init(detections: [NativeDetectionPayload], sourceLabel: String, statusNote: String?) {
+    self.detections = detections
+    self.sourceLabel = sourceLabel
+    self.statusNote = statusNote
+  }
 }
 
-struct NativeVisionStatusPayload: Codable {
-  let isAvailable: Bool
-  let runtime: String
-  let modelName: String
-  let statusNote: String?
+struct NativeVisionStatusPayload: Record {
+  @Field var isAvailable: Bool = false
+  @Field var runtime: String = ""
+  @Field var modelName: String = ""
+  @Field var statusNote: String?
+
+  init() {}
+
+  init(isAvailable: Bool, runtime: String, modelName: String, statusNote: String?) {
+    self.isAvailable = isAvailable
+    self.runtime = runtime
+    self.modelName = modelName
+    self.statusNote = statusNote
+  }
 }
 
 public class AlatauVisionKitModule: Module {
@@ -72,7 +97,7 @@ public class AlatauVisionKitModule: Module {
       try handler.perform([request])
 
       let observations = (request.results as? [VNRecognizedObjectObservation]) ?? []
-      let detections = observations.prefix(8).compactMap { observation in
+      let detections: [NativeDetectionPayload] = Array(observations.prefix(8)).compactMap { observation -> NativeDetectionPayload? in
         guard let topLabel = observation.labels.first else {
           return nil
         }
