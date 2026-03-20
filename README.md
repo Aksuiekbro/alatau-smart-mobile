@@ -71,7 +71,7 @@ Current state of this repo:
 - iOS now has a native Core ML bridge in the local Expo module at `modules/my-module/ios/AlatauVisionKitModule.swift`
 - The bridge expects a compiled Core ML bundle named `yolo26n.mlmodelc` under `modules/my-module/ios/Models`
 - Android now has a native TensorFlow Lite bridge in the local Expo module at `modules/my-module/android/src/main/java/expo/modules/mymodule/AlatauVisionKitModule.kt`
-- The Android bridge expects a compiled TFLite model named `yolo26n.tflite` under `modules/my-module/android/src/main/assets/models`
+- The Android bridge now ships with `yolo26n.tflite` under `modules/my-module/android/src/main/assets/models`
 
 Local testing setup for direct Alem narration:
 
@@ -133,11 +133,7 @@ What is already implemented:
 - app-side adapter that calls the native module on Android dev builds
 - safe fallback when the TFLite asset is missing
 
-What you still need to supply:
-
-- a compiled TensorFlow Lite object-detection model such as `yolo26n.tflite`
-
-Where to place it:
+Bundled Android model asset:
 
 - `modules/my-module/android/src/main/assets/models/yolo26n.tflite`
 
@@ -147,6 +143,10 @@ How to run the Android dev build:
 npm run android:dev
 npm run start:dev-client
 ```
+
+Android build note:
+
+- this repo includes a `patch-package` fix for `@react-native/gradle-plugin` that bumps the Foojay resolver convention plugin from `0.5.0` to `1.0.0`, because the React Native 0.83 plugin ships Gradle `9.0.0` and the older resolver version is not compatible with Gradle 9
 
 YOLO endpoint contract for `remote-yolo`:
 
