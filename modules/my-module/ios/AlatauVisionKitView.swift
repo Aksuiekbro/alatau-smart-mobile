@@ -12,13 +12,15 @@ class AlatauVisionKitView: ExpoView {
     super.init(appContext: appContext)
     clipsToBounds = true
     delegate = WebViewDelegate { url in
-      self.onLoad(["url": url])
+      [weak self] in
+      self?.onLoad(["url": url])
     }
     webView.navigationDelegate = delegate
     addSubview(webView)
   }
 
   override func layoutSubviews() {
+    super.layoutSubviews()
     webView.frame = bounds
   }
 }

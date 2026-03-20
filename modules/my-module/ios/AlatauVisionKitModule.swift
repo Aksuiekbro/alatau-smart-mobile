@@ -181,12 +181,10 @@ public class AlatauVisionKitModule: Module {
     bundles.append(contentsOf: Bundle.allBundles)
     bundles.append(contentsOf: Bundle.allFrameworks)
 
-    return Array(
-      Dictionary(
-        uniqueKeysWithValues: bundles.map { bundle in
-          (bundle.bundleURL.standardizedFileURL.path, bundle)
-        }
-      ).values
-    )
+    var seenPaths = Set<String>()
+
+    return bundles.filter { bundle in
+      seenPaths.insert(bundle.bundleURL.standardizedFileURL.path).inserted
+    }
   }
 }
