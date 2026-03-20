@@ -184,7 +184,7 @@ public class AlatauVisionKitModule: Module {
     return Array(
       Dictionary(
         uniqueKeysWithValues: bundles.map { bundle in
-          ((bundle.bundleURL as NSURL).standardizedFileURL.path, bundle)
+          (bundle.bundleURL.standardizedFileURL.path, bundle)
         }
       ).values
     )
