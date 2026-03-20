@@ -3,7 +3,10 @@ import { appEnv, getIntegrationReadiness, getVisionServiceMode } from "../../src
 describe("env config", () => {
   it("defaults to mock-safe values in local development", () => {
     expect(appEnv.dataMode).toBe("mock");
-    expect(appEnv.mapProvider).toBe("react-native-maps");
+    expect(appEnv.mapProvider).toBe("google-maps");
+    expect(appEnv.googleMapsApiKey).toBe("AIzaSyDH8F39X0QsqSt2tmuuGWAg9OCfrkJta9k");
+    expect(appEnv.googleMapsCenter).toEqual({ lat: 43.238949, lng: 76.889709 });
+    expect(appEnv.googleMapsZoom).toBe(14);
     expect(getVisionServiceMode()).toBe("mock");
     expect(appEnv.visionDetectionMode).toBe("demo");
     expect(appEnv.visionNarrationMode).toBe("local-template");
@@ -14,6 +17,7 @@ describe("env config", () => {
     expect(health.backendConfigured).toBe(false);
     expect(health.authConfigured).toBe(false);
     expect(health.notificationsConfigured).toBe(false);
+    expect(health.mapsConfigured).toBe(true);
     expect(health.devBuildConfigured).toBe(false);
     expect(health.visionOnDeviceConfigured).toBe(false);
     expect(health.visionRemoteConfigured).toBe(false);

@@ -14,6 +14,7 @@ import type {
   SearchService,
   SupportService,
 } from "../../domain/services/contracts";
+import { getAiSupportReply } from "./support-ai";
 export { remoteVisionService } from "./vision-remote";
 
 const notConfigured = (serviceName: string): never => {
@@ -59,6 +60,18 @@ export const remoteHazardService: HazardService = {
 export const remoteSupportService: SupportService = {
   async requestSupport(_channel: SupportChannel, _message: string) {
     return notConfigured("SupportService");
+  },
+  async getAiSupportReply(message: string) {
+    try {
+      return await getAiSupportReply(message);
+    } catch (error) {
+      const fallback = await import("../../domain/logic/support-ai");
+
+      return {
+        ...fallback.buildLocalSupportReply(message),
+        statusNote: error instanceof Error ? error.message : "AI support is temporarily unavailable.",
+      };
+    }
   },
 };
 

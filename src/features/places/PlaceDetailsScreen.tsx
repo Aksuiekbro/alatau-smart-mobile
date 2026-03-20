@@ -37,7 +37,7 @@ export default function PlaceDetailsScreen() {
 
   const { data: place } = useQuery({
     queryKey: ["place", params.id],
-    queryFn: () => services.places.getPlaceById(params.id),
+    queryFn: async () => (await services.places.getPlaceById(params.id)) ?? null,
   });
 
   const { data: safePoints = [] } = useQuery({

@@ -8,6 +8,7 @@ import type {
   RoutePlan,
   SafePoint,
   SupportChannel,
+  SupportAssistantReply,
   VolunteerSupportRequest,
   VisionCaptureInput,
   VisionScanResult,
@@ -35,6 +36,7 @@ export interface HazardService {
 
 export interface SupportService {
   requestSupport(channel: SupportChannel, message: string): Promise<VolunteerSupportRequest>;
+  getAiSupportReply(message: string): Promise<SupportAssistantReply>;
 }
 
 export interface CityContextService {

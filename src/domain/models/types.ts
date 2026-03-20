@@ -178,6 +178,12 @@ export interface VolunteerSupportRequest {
   createdAt: string;
 }
 
+export interface SupportAssistantReply {
+  message: string;
+  sourceLabel?: string;
+  statusNote?: string;
+}
+
 export interface EmergencyState {
   mode: EmergencyModeType;
   isActive: boolean;

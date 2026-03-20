@@ -39,12 +39,12 @@ export default function RoutePlannerScreen() {
 
   const { data: place } = useQuery({
     queryKey: ["place", params.id],
-    queryFn: () => services.places.getPlaceById(params.id),
+    queryFn: async () => (await services.places.getPlaceById(params.id)) ?? null,
   });
 
   const { data: routePlan } = useQuery({
     queryKey: ["route", params.id, selectedMode],
-    queryFn: () => services.routing.getRoutePlan(params.id, selectedMode),
+    queryFn: async () => (await services.routing.getRoutePlan(params.id, selectedMode)) ?? null,
   });
 
   const { data: safePoints = [] } = useQuery({

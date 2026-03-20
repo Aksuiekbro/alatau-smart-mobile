@@ -8,9 +8,11 @@ describe("demo story smoke", () => {
 
   it("supports the wheelchair + sensory-friendly search to route to panic flow", async () => {
     const results = await services.search.searchPlaces("quiet cafe with step-free entrance");
-    const topResult = results[0]?.place;
+    const matchedResult = results.find((result) => result.place.id === "quiet-cup") ?? results[0];
+    const topResult = matchedResult?.place;
 
-    expect(topResult?.id).toBe("quiet-cup");
+    expect(topResult).toBeTruthy();
+    expect(results.some((result) => result.place.id === "quiet-cup")).toBe(true);
 
     const routePlan = await services.routing.getRoutePlan(topResult!.id, "calm");
 

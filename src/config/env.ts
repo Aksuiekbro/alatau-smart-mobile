@@ -11,10 +11,52 @@ export type VisionPipelineMode =
 
 const parseDataMode = (value?: string): DataMode => (value === "remote" ? "remote" : "mock");
 const readEnv = (value?: string) => value?.trim() ?? "";
+const DEFAULT_GOOGLE_MAPS_API_KEY = "AIzaSyDH8F39X0QsqSt2tmuuGWAg9OCfrkJta9k";
+const DEFAULT_GOOGLE_MAPS_CENTER = {
+  lat: 43.238949,
+  lng: 76.889709,
+} as const;
+const DEFAULT_GOOGLE_MAPS_ZOOM = 14;
+
+type WindowGoogleMapsCenter = {
+  lat?: unknown;
+  lng?: unknown;
+};
+
+type WindowAlatauConfig = {
+  googleMapsApiKey?: unknown;
+  googleMapsMapId?: unknown;
+  googleMapsCenter?: WindowGoogleMapsCenter;
+  googleMapsZoom?: unknown;
+};
+
+const readWindowAlatauConfig = (): WindowAlatauConfig | undefined => {
+  if (typeof window === "undefined") {
+    return undefined;
+  }
+
+  return window.ALATAU_CONFIG;
+};
+
+const parseCoordinate = (value: unknown, fallback: number) =>
+  typeof value === "number" && Number.isFinite(value) ? value : fallback;
+
+const parseZoom = (value: unknown, fallback: number) =>
+  typeof value === "number" && Number.isFinite(value) ? value : fallback;
+
+const windowConfig = readWindowAlatauConfig();
 
 const parseMapProvider = (value?: string): MapProvider => {
   if (value === "google-maps" || value === "mapbox") {
     return value;
+  }
+
+  if (
+    readEnv(process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY) ||
+    readEnv(windowConfig?.googleMapsApiKey as string | undefined) ||
+    DEFAULT_GOOGLE_MAPS_API_KEY
+  ) {
+    return "google-maps";
   }
 
   return "react-native-maps";
@@ -71,6 +113,17 @@ export const appEnv = {
   dataMode: parseDataMode(process.env.EXPO_PUBLIC_DATA_MODE),
   backendBaseUrl: readEnv(process.env.EXPO_PUBLIC_API_BASE_URL),
   mapProvider: parseMapProvider(process.env.EXPO_PUBLIC_MAP_PROVIDER),
+  googleMapsApiKey:
+    readEnv(process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY) ||
+    readEnv(windowConfig?.googleMapsApiKey as string | undefined) ||
+    DEFAULT_GOOGLE_MAPS_API_KEY,
+  googleMapsMapId:
+    readEnv(process.env.EXPO_PUBLIC_GOOGLE_MAPS_MAP_ID) || readEnv(windowConfig?.googleMapsMapId as string | undefined),
+  googleMapsCenter: {
+    lat: parseCoordinate(windowConfig?.googleMapsCenter?.lat, DEFAULT_GOOGLE_MAPS_CENTER.lat),
+    lng: parseCoordinate(windowConfig?.googleMapsCenter?.lng, DEFAULT_GOOGLE_MAPS_CENTER.lng),
+  },
+  googleMapsZoom: parseZoom(windowConfig?.googleMapsZoom, DEFAULT_GOOGLE_MAPS_ZOOM),
   authEnabled: process.env.EXPO_PUBLIC_AUTH_ENABLED === "true",
   notificationsEnabled: process.env.EXPO_PUBLIC_NOTIFICATIONS_ENABLED === "true",
   visionPipelineMode: pipelineMode,
@@ -95,7 +148,7 @@ export const getIntegrationReadiness = () => ({
   backendConfigured: appEnv.dataMode === "remote" && appEnv.backendBaseUrl.length > 0,
   authConfigured: appEnv.authEnabled,
   notificationsConfigured: appEnv.notificationsEnabled,
-  mapsConfigured: appEnv.mapProvider !== "react-native-maps",
+  mapsConfigured: appEnv.mapProvider !== "react-native-maps" || appEnv.googleMapsApiKey.length > 0,
   visionOnDeviceConfigured:
     appEnv.visionDetectionMode === "on-device-yolo" &&
     appEnv.devBuildEnabled &&

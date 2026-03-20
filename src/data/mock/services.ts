@@ -1,6 +1,8 @@
 import { rankPlaces } from "../../domain/logic/search";
+import { getAiSupportReply } from "../adapters/support-ai";
 import { createRoutePlan } from "../../domain/logic/routes";
 import * as Speech from "expo-speech";
+import { getCachedGooglePlaceById, listCachedGooglePlaces, searchPlacesWithGoogle } from "../adapters/google-places";
 import type {
   HazardReport,
   HazardStatus,
@@ -28,25 +30,39 @@ export const mockSearchService: SearchService = {
   async searchPlaces(query) {
     await wait();
     const state = useAppStore.getState();
-
-    return rankPlaces({
+    const localResults = rankPlaces({
       query,
       profile: state.userProfile,
       places: state.places,
       hazards: state.hazards,
       alerts: state.cityAlerts,
     });
+
+    let googleResults = [] as Awaited<ReturnType<typeof searchPlacesWithGoogle>>;
+
+    try {
+      googleResults = await searchPlacesWithGoogle(query);
+    } catch {
+      googleResults = [];
+    }
+
+    const seenPlaceIds = new Set(localResults.map((result) => result.place.id));
+
+    return [
+      ...localResults,
+      ...googleResults.filter((result) => !seenPlaceIds.has(result.place.id)),
+    ].sort((left, right) => right.score - left.score);
   },
 };
 
 export const mockPlacesService: PlacesService = {
   async listPlaces() {
     await wait();
-    return useAppStore.getState().places;
+    return [...useAppStore.getState().places, ...listCachedGooglePlaces()];
   },
   async getPlaceById(id) {
     await wait();
-    return useAppStore.getState().places.find((place) => place.id === id);
+    return useAppStore.getState().places.find((place) => place.id === id) ?? getCachedGooglePlaceById(id);
   },
   async listSafePoints() {
     await wait();
@@ -58,7 +74,7 @@ export const mockRoutingService: RoutingService = {
   async getRoutePlan(placeId, mode) {
     await wait();
     const state = useAppStore.getState();
-    const place = state.places.find((item) => item.id === placeId);
+    const place = state.places.find((item) => item.id === placeId) ?? getCachedGooglePlaceById(placeId);
 
     if (!place) {
       return undefined;
@@ -90,6 +106,20 @@ export const mockSupportService: SupportService = {
   async requestSupport(channel: SupportChannel, message: string) {
     await wait();
     return useAppStore.getState().requestSupport(channel, message);
+  },
+  async getAiSupportReply(message: string) {
+    await wait();
+
+    try {
+      return await getAiSupportReply(message, useAppStore.getState().userProfile);
+    } catch (error) {
+      const fallback = await import("../../domain/logic/support-ai");
+
+      return {
+        ...fallback.buildLocalSupportReply(message, useAppStore.getState().userProfile),
+        statusNote: error instanceof Error ? error.message : "AI support is temporarily unavailable.",
+      };
+    }
   },
 };
 

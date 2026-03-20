@@ -23,7 +23,7 @@ export default function StepNavigationScreen() {
 
   const { data: routePlan } = useQuery({
     queryKey: ["route", params.id, params.mode ?? "calm"],
-    queryFn: () => services.routing.getRoutePlan(params.id, params.mode ?? "calm"),
+    queryFn: async () => (await services.routing.getRoutePlan(params.id, params.mode ?? "calm")) ?? null,
   });
 
   const { data: safePoints = [] } = useQuery({
