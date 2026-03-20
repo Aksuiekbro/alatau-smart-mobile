@@ -302,12 +302,22 @@ const buildImageDataUri = (capture: VisionCaptureInput) => {
   return `data:${capture.mimeType ?? "image/jpeg"};base64,${capture.base64}`;
 };
 
-const summarizeWithAlem = async (scene: VisionContext, objects: DetectedObject[], fallback?: VisionScanResult) => {
+const summarizeWithAlem = async (
+  scene: VisionContext,
+  objects: DetectedObject[],
+  fallback?: VisionScanResult,
+  capture?: VisionCaptureInput,
+) => {
   if (!appEnv.alemApiKey) {
     return undefined;
   }
 
   const fallbackGuidance = buildLocalGuidance(scene, objects, fallback);
+  const imageUrl = (capture ? buildImageDataUri(capture) : undefined) ?? scene.imageUrl;
+  const directImagePrompt =
+    "Ты ассистент безопасной навигации для незрячих и слабовидящих пользователей. Посмотри на изображение, говори спокойно, коротко и только по-русски. Верни только JSON с ключами narrative и recommendedAction. Не выдумывай детали, которых не видно.";
+  const objectPrompt =
+    "Ты ассистент безопасной навигации для незрячих и слабовидящих пользователей. Говори спокойно, коротко и только по-русски. Не выдумывай объекты, которых нет во входных данных. Верни только JSON с ключами narrative и recommendedAction.";
   const response = await fetch(appEnv.alemApiUrl, {
     method: "POST",
     headers: {
@@ -320,26 +330,53 @@ const summarizeWithAlem = async (scene: VisionContext, objects: DetectedObject[]
       messages: [
         {
           role: "system",
-          content:
-            "Ты ассистент безопасной навигации для незрячих и слабовидящих пользователей. Говори спокойно, коротко и только по-русски. Не выдумывай объекты, которых нет во входных данных. Верни только JSON с ключами narrative и recommendedAction.",
+          content: appEnv.visionDirectImageToLlm && imageUrl ? directImagePrompt : objectPrompt,
         },
-        {
-          role: "user",
-          content: JSON.stringify(
-            {
-              sceneName: scene.name,
-              sceneDescription: scene.description,
-              imageHint: scene.imageHint,
-              detectedObjects: listObjectsForPrompt(objects),
-              responseStyle: {
-                narrativeMaxSentences: 2,
-                recommendedActionMaxWords: 12,
-              },
+        appEnv.visionDirectImageToLlm && imageUrl
+          ? {
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(
+                    {
+                      sceneName: scene.name,
+                      sceneDescription: scene.description,
+                      imageHint: scene.imageHint,
+                      responseStyle: {
+                        narrativeMaxSentences: 2,
+                        recommendedActionMaxWords: 12,
+                      },
+                    },
+                    null,
+                    2,
+                  ),
+                },
+                {
+                  type: "image_url",
+                  image_url: {
+                    url: imageUrl,
+                  },
+                },
+              ],
+            }
+          : {
+              role: "user",
+              content: JSON.stringify(
+                {
+                  sceneName: scene.name,
+                  sceneDescription: scene.description,
+                  imageHint: scene.imageHint,
+                  detectedObjects: listObjectsForPrompt(objects),
+                  responseStyle: {
+                    narrativeMaxSentences: 2,
+                    recommendedActionMaxWords: 12,
+                  },
+                },
+                null,
+                2,
+              ),
             },
-            null,
-            2,
-          ),
-        },
       ],
     }),
   });
@@ -509,12 +546,12 @@ const analyzeVisionContext = async (scene: VisionContext, fallback?: VisionScanR
 
   if (appEnv.visionNarrationMode === "alem-direct" && appEnv.alemApiKey) {
     try {
-      const alemGuidance = await summarizeWithAlem(scene, detectedObjects, fallback);
+      const alemGuidance = await summarizeWithAlem(scene, detectedObjects, fallback, capture);
 
       if (alemGuidance) {
         narrative = alemGuidance.narrative;
         recommendedAction = alemGuidance.recommendedAction;
-        sourceParts.push("AlemLLM");
+        sourceParts.push(appEnv.visionDirectImageToLlm ? `${appEnv.alemModel} vision` : "AlemLLM");
       }
     } catch (error) {
       statusNotes.push(error instanceof Error ? error.message : "AlemLLM недоступен.");

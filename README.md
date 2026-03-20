@@ -83,6 +83,15 @@ Local testing setup for direct Alem narration:
 
 Direct client-side Alem mode is useful for development, but the key is exposed to the mobile client. Do not treat `EXPO_PUBLIC_ALEM_API_KEY` as production-safe.
 
+Direct image-to-LLM mode for simulator or fast demos:
+
+1. Set `EXPO_PUBLIC_VISION_NARRATION_MODE=alem-direct`
+2. Set `EXPO_PUBLIC_ALEM_MODEL=qwen3`
+3. Set `EXPO_PUBLIC_VISION_DIRECT_IMAGE_TO_LLM=true`
+4. You may leave detection on `demo` if you want to bypass YOLO entirely for the live capture path
+
+When `EXPO_PUBLIC_VISION_DIRECT_IMAGE_TO_LLM=true`, the app sends the captured image or seeded scene image directly to the configured Alem-compatible model using OpenAI-style `image_url` content. This has been verified to work with `qwen3` on `https://llm.alem.ai/v1/chat/completions`.
+
 Local simulator setup with YOLO running on the Mac:
 
 1. Install the Python dependencies:

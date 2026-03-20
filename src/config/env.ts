@@ -85,6 +85,7 @@ export const appEnv = {
   alemApiUrl: readEnv(process.env.EXPO_PUBLIC_ALEM_API_URL) || "https://llm.alem.ai/v1/chat/completions",
   alemModel: readEnv(process.env.EXPO_PUBLIC_ALEM_MODEL) || "alemllm",
   alemApiKey: readEnv(process.env.EXPO_PUBLIC_ALEM_API_KEY),
+  visionDirectImageToLlm: process.env.EXPO_PUBLIC_VISION_DIRECT_IMAGE_TO_LLM === "true",
 };
 
 export const getVisionServiceMode = () =>
