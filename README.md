@@ -83,6 +83,43 @@ Local testing setup for direct Alem narration:
 
 Direct client-side Alem mode is useful for development, but the key is exposed to the mobile client. Do not treat `EXPO_PUBLIC_ALEM_API_KEY` as production-safe.
 
+Local simulator setup with YOLO running on the Mac:
+
+1. Install the Python dependencies:
+```bash
+python3 -m pip install -r tools/requirements-yolo-server.txt
+```
+2. Start the local detector on the Mac:
+```bash
+npm run vision:mac
+```
+3. Create an untracked `.env.local` with:
+```bash
+EXPO_PUBLIC_VISION_DETECTION_MODE=remote-yolo
+EXPO_PUBLIC_YOLO_API_URL=http://127.0.0.1:8008/detect
+EXPO_PUBLIC_VISION_NARRATION_MODE=alem-direct
+EXPO_PUBLIC_ALEM_API_KEY=...
+```
+4. Start the app for simulator testing:
+```bash
+npm start -- --clear
+```
+
+In iOS Simulator, `127.0.0.1` points to the Mac, so the app can call the local YOLO server directly. If you only want to test detector output without the LLM, set `EXPO_PUBLIC_VISION_NARRATION_MODE=local-template`.
+
+By default the Mac server uses `yolo11n.pt`, because Ultralytics can fetch and run it immediately in Python. If you have a local `yolo26n.pt` file and want the simulator server to use that instead, run:
+
+```bash
+ALATAU_YOLO_MODEL=/absolute/path/to/yolo26n.pt npm run vision:mac
+```
+
+The local YOLO server exposes:
+
+- `GET /health`
+- `POST /detect`
+
+`POST /detect` accepts the same image fields the app already sends: `imageDataUri`, `imageBase64`, `imageUri`, or `imageUrl`.
+
 Local testing setup for future on-device YOLO:
 
 1. Create an untracked `.env.local`
@@ -168,6 +205,8 @@ Supported response shapes:
 - `{ "results": [...] }`
 
 Each detection may include common YOLO fields such as `label`/`class_name`, `confidence`/`score`, and optional normalized geometry (`x`, `width`, `height` or `bbox`) so the app can infer left/center/right and rough distance.
+
+The bundled `tools/yolo_server.py` returns this same response shape, so you can use it as the simulator backend without changing mobile code.
 
 ## Platform integration variables
 

@@ -5,6 +5,7 @@
   "scripts": {
     "start": "expo start",
     "start:dev-client": "expo start --dev-client",
+    "vision:mac": "python3 tools/yolo_server.py",
     "android": "expo run:android",
     "android:dev": "expo run:android",
     "ios": "expo run:ios",

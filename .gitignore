@@ -36,6 +36,8 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+yolo*.pt
+yolo*.onnx
 
 # generated native folders
 /ios
