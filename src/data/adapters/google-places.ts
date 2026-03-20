@@ -1,6 +1,6 @@
 import { appEnv } from "../../config/env";
 import { parseSearchIntent } from "../../domain/logic/search";
-import type { Place, RankedPlaceResult } from "../../domain/models/types";
+import type { Coordinates, Place, RankedPlaceResult } from "../../domain/models/types";
 
 type GooglePlacesDisplayName = {
   text?: string;
@@ -40,14 +40,38 @@ const GOOGLE_PLACES_NEARBY_SEARCH_URL = "https://places.googleapis.com/v1/places
 const SEARCH_RADIUS_METERS = 5000;
 
 const googlePlacesCache = new Map<string, Place>();
+let searchOrigin: Coordinates = {
+  latitude: appEnv.googleMapsCenter.lat,
+  longitude: appEnv.googleMapsCenter.lng,
+};
+let searchOriginLabel = "центр поиска Alatau Smart";
 
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 
+const getSearchOrigin = () => searchOrigin;
+const usesDeviceLocation = () => searchOriginLabel === "геолокация устройства";
+
+export const setGooglePlacesSearchOrigin = (coordinates: Coordinates, label = "геолокация устройства") => {
+  searchOrigin = coordinates;
+  searchOriginLabel = label;
+};
+
+export const resetGooglePlacesSearchOrigin = () => {
+  searchOrigin = {
+    latitude: appEnv.googleMapsCenter.lat,
+    longitude: appEnv.googleMapsCenter.lng,
+  };
+  searchOriginLabel = "центр поиска Alatau Smart";
+};
+
+export const getGooglePlacesSearchOriginLabel = () => searchOriginLabel;
+
 const getDistanceMeters = (latitude: number, longitude: number) => {
   const earthRadiusMeters = 6371000;
-  const latitudeDelta = toRadians(latitude - appEnv.googleMapsCenter.lat);
-  const longitudeDelta = toRadians(longitude - appEnv.googleMapsCenter.lng);
-  const originLatitude = toRadians(appEnv.googleMapsCenter.lat);
+  const origin = getSearchOrigin();
+  const latitudeDelta = toRadians(latitude - origin.latitude);
+  const longitudeDelta = toRadians(longitude - origin.longitude);
+  const originLatitude = toRadians(origin.latitude);
   const destinationLatitude = toRadians(latitude);
 
   const a =
@@ -95,23 +119,25 @@ const resolvePlaceKind = (types: string[] = []): Place["kind"] => {
 };
 
 const buildDescription = (kind: Place["kind"], address: string) => {
+  const locationLabel = usesDeviceLocation() ? "вашим местоположением" : "выбранным центром поиска";
+
   if (kind === "pharmacy") {
-    return `Найдено через Google Places рядом с выбранным центром поиска. ${address}`;
+    return `Найдено через Google Places рядом с ${locationLabel}. ${address}`;
   }
 
   if (kind === "clinic") {
-    return `Медицинская точка из Google Places рядом с выбранным центром поиска. ${address}`;
+    return `Медицинская точка из Google Places рядом с ${locationLabel}. ${address}`;
   }
 
   if (kind === "transitHub") {
-    return `Транспортная точка из Google Places рядом с выбранным центром поиска. ${address}`;
+    return `Транспортная точка из Google Places рядом с ${locationLabel}. ${address}`;
   }
 
   if (kind === "communityCenter") {
-    return `Общественное пространство из Google Places рядом с выбранным центром поиска. ${address}`;
+    return `Общественное пространство из Google Places рядом с ${locationLabel}. ${address}`;
   }
 
-  return `Место из Google Places рядом с выбранным центром поиска. ${address}`;
+  return `Место из Google Places рядом с ${locationLabel}. ${address}`;
 };
 
 const mapGooglePlaceToPlace = (item: GooglePlace): Place | null => {
@@ -209,10 +235,7 @@ const buildTextSearchBody = (query: string) => ({
   languageCode: "ru",
   locationBias: {
     circle: {
-      center: {
-        latitude: appEnv.googleMapsCenter.lat,
-        longitude: appEnv.googleMapsCenter.lng,
-      },
+      center: getSearchOrigin(),
       radius: SEARCH_RADIUS_METERS,
     },
   },
@@ -239,10 +262,7 @@ const buildNearbySearchBody = (query: string) => {
     ...(includedTypes.length > 0 ? { includedTypes } : {}),
     locationRestriction: {
       circle: {
-        center: {
-          latitude: appEnv.googleMapsCenter.lat,
-          longitude: appEnv.googleMapsCenter.lng,
-        },
+        center: getSearchOrigin(),
         radius: SEARCH_RADIUS_METERS,
       },
     },

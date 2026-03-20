@@ -35,6 +35,12 @@
       "expo-font",
       "expo-localization",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Alatau Smart uses your location to find nearby safe places and services."
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "cameraPermission": "Alatau Smart uses the camera to detect nearby objects and speak safe guidance for blind and low-vision users."
