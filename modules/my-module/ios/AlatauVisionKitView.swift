@@ -11,8 +11,7 @@ class AlatauVisionKitView: ExpoView {
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     clipsToBounds = true
-    delegate = WebViewDelegate { url in
-      [weak self] in
+    delegate = WebViewDelegate { [weak self] url in
       self?.onLoad(["url": url])
     }
     webView.navigationDelegate = delegate
